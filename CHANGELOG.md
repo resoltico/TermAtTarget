@@ -4,6 +4,7 @@
 
 - Use Node 26.14.0 or newer to build and check the project.
 - Update ESLint to 10.16.0 and move the mutation runner to glob 15.0.0, with refreshed transitive dependencies.
+- Keep generated QA and release outputs out of mutation sandboxes and give the hosted quality job time to finish uploading evidence.
 
 ## [3.0.2] - 2026-11-24
 
