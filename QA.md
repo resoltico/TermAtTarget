@@ -95,7 +95,7 @@ The script targets macOS 12.3. Hosted headless checks run on macOS 15 ARM64.
 The release report identifies the measured OS build and exercised scope.
 Native compatibility at the 12.3 floor remains unmeasured. Qualifying it requires
 a Mac or VM on that version and the finished JXA artifact from a newer build
-host. [The pinned Node binary](https://github.com/nodejs/node/blob/v26.13.1/BUILDING.md#platform-list)
+host. [The pinned Node binary](https://github.com/nodejs/node/blob/v26.14.0/BUILDING.md#platform-list)
 requires macOS 13.5. On the older host, verify the artifact digest, compile
 it with osacompile, and exercise the Finder Quick Action, settings, aliases,
 and real shell working directories. Record the OS build, architecture,

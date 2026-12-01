@@ -143,7 +143,8 @@ The Stryker overrides in `package.json` address the
 [minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249),
 [glob](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) and
 [qs](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw) advisories.
-Remove an override when its parent naturally resolves a patched version.
+The `glob` override also keeps the tap runner on a patched `minimatch` line.
+Remove an override when every affected path resolves a patched version without it.
 Verify the resolved tree, a clean restore, `npm audit --audit`, and the full
 gate for each removal. Inspect timeouts and runtime errors in the mutation
 report separately from its score.
