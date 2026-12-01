@@ -4,6 +4,8 @@
   "testRunner_comment": "The tap runner executes each test file directly (node <file>), which keeps it in the same process as Stryker coverage hook. Running them via `node --test` forks a child per file, the hook records nothing, and every mutant reports NoCoverage.",
   "testRunner": "tap",
   "coverageAnalysis": "perTest",
+  "ignorePatterns_comment": "Generated reports, release outputs and Finder metadata are not mutation test inputs.",
+  "ignorePatterns": ["/reports", "/artifacts", "/dist", ".DS_Store"],
   "mutate_comment": "Only code that tests/unit can meaningfully kill. tests/repo reads the real source tree, which a mutation sandbox deliberately alters, so it is not part of the runner. The Unicode tables are generated data, checked against their sources, not code to mutate.",
   "mutate": [
     "src/**/*.js",
