@@ -142,3 +142,16 @@ test("the scheduled audit examines the whole lockfile and preserves its report",
     assert.match(portable, /npm audit --audit --json > reports\/npm-audit\.json/u);
     assert.match(portable, /if: always\(\)[\s\S]+reports\//u);
 });
+
+test("every release job that builds or invokes the render checks needs the tag from the ref", async () => {
+    const { assertReleaseIdentity } = await import("../../tools/lint/workflow-rules.mjs");
+    const fixture = (command, env = "") => `jobs:\n  candidate:\n${env}    steps:\n      - run: ${command}\n`;
+    const tagFromRef = `    env:\n      TERM_AT_TARGET_RELEASE_TAG: \${{ github.ref_name }}\n`;
+
+    for (const command of ["npm run build", "npm run quality", "npm run test:integration:macos", "node tools/lint.mjs"]) {
+        assert.doesNotThrow(() => assertReleaseIdentity(fixture(command, tagFromRef)));
+        assert.throws(() => assertReleaseIdentity(fixture(command)), /candidate renders the artifact and must set TERM_AT_TARGET_RELEASE_TAG/u);
+        assert.throws(() => assertReleaseIdentity(fixture(command, tagFromRef.replace("github.ref_name", "github.sha"))), /must set TERM_AT_TARGET_RELEASE_TAG/u);
+    }
+    assert.doesNotThrow(() => assertReleaseIdentity(fixture("node tools/verify-native.mjs")));
+});

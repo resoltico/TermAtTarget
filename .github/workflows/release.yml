@@ -15,6 +15,8 @@ jobs:
   source-quality:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TERM_AT_TARGET_RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; reference project pin
         with:
@@ -33,7 +35,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     env:
-      RELEASE_TAG: ${{ github.ref_name }}
+      TERM_AT_TARGET_RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +47,7 @@ jobs:
           cache: npm
       - run: npm install --global "$(node --print 'require("./package.json").packageManager')"
       - run: npm ci --ignore-scripts
-      - run: node tools/release-notes.mjs "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+      - run: node tools/release-notes.mjs "$TERM_AT_TARGET_RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
       - run: npm run build
       - run: npm run test:integration:macos
       - run: node tools/verify-native.mjs reports/native-macos.json dist/Term-At-Target.jxa "$GITHUB_SHA"
@@ -67,6 +69,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      TERM_AT_TARGET_RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
