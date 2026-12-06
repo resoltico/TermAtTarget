@@ -36,9 +36,11 @@ uses the arguments and return shapes recorded by native tests.
 osacompile and uses a separate bundle from `tests/integration/entry.cjs` to
 drive the actual adapters. The test entry checks Foundation input types,
 package metadata, Finder aliases, component-ordered symbolic-link traversal,
-file and folder destinations, and refusal and fault kinds. A missing item, an unsearchable parent, and a 256-byte component exercise
-distinct native error codes. The long component must produce the path-length
-refusal before launch. Link fixtures
+file and folder destinations, and refusal and fault kinds. A missing item,
+an unsearchable parent, and a 256-byte component exercise distinct native
+error codes. The long component must produce the path-length refusal before
+launch. A short link to an overlong target must refuse before launch and name
+the target in the alert. Link fixtures
 exercise the 32-hop boundary for symbolic links, real Finder aliases and mixed
 chains, kernel ELOOP classification, and a real two-alias cycle. The suite
 checks the immediate bookmark target, follows bookmarks after a folder rename

@@ -50,7 +50,7 @@ const CATALOG = Object.freeze({
         "linkTargetMissing.summary": "The link target is missing",
         "linkTargetMissing.message": "The link at {path} has a missing target.",
         "linkTargetMissing.missingPath": "While following the link at {path}, Term At Target couldn't find {missing}.",
-        "pathTooLong.summary": "The selected path is too long",
+        "pathTooLong.summary": "The path is too long",
         "pathTooLong.message": "macOS can't use {path} because a name in it, or the whole path, is longer than macOS allows.",
         "locationUnreadable.summary": "Term At Target can't read this location",
         "locationUnreadable.message": "macOS denied access to {path}.",

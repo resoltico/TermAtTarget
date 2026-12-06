@@ -60,8 +60,9 @@ In: ~/Downloads
 
 Path alerts show full paths and explain missing selections, missing link or
 alias targets, overlong paths, inaccessible locations and destinations that
-disappear. If macOS denies access, check the item's permissions in Finder's
-Get Info window. For a protected folder such as Desktop or Documents, also
+disappear. A path-length alert names the path macOS rejected, including a
+target reached by following a link. If macOS denies access, check the item's
+permissions in Finder's Get Info window. For a protected folder such as Desktop or Documents, also
 check the access Shortcuts has been given.
 Finder aliases and symbolic links share a 32-hop limit, including mixed chains
 and loops. Questions and alerts

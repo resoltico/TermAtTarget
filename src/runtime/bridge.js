@@ -77,6 +77,7 @@ function filesystemFailure(bridge, operation, path, error) {
     }
     // macOS 27.2.1, 2026-12-06: attributes return Cocoa 258 for a 256-byte
     // component or for a 1042-byte path whose components are all within the limit.
+    // Both have POSIX ENAMETOOLONG (63) underneath.
     if (isCocoaError(failure, FILE_READ_INVALID_NAME)) {
         return fault("pathInvalidName", failure.params);
     }

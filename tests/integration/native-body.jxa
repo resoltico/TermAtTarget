@@ -212,6 +212,16 @@ function run(argv) {
     const overlong = base + "/" + "x".repeat(256);
     refused([overlong], configured, "pathTooLong", "overlong-component-is-refused", overlong);
 
+    const shortLink = base + "/short-link";
+    insist($.NSFileManager.defaultManager.createSymbolicLinkAtPathWithDestinationPathError(shortLink, "x".repeat(256), $()),
+        "link to an overlong component fixture");
+    const followed = __TermAtTarget.execute(shortLink, configured);
+    insist(followed.kind === "refused" && followed.refusal.kind === "pathTooLong" &&
+        followed.refusal.params.path === overlong && opened.length === count, "following the short link must refuse its overlong target before launch");
+    const lengthReport = __TermAtTarget.failureReport("en", followed.refusal);
+    record(lengthReport.heading === "The path is too long" &&
+        lengthReport.message.includes(__TermAtTarget.presentPath(overlong)), "followed-overlong-target-is-named", JSON.stringify(lengthReport));
+
     const unreadableAlias = base + "/unreadable-alias";
     fails(function () { host.files.resolveAlias(unreadableAlias); }, function (error) {
         return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 513;

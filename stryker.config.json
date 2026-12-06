@@ -26,7 +26,7 @@
   "clearTextReporter": {
     "maxTestsToLog": 0
   },
-  "incremental_comment": "Incremental mode is off: a full run takes about half a minute with per-test analysis, so the complexity and the risk of a stale incremental report are not worth it.",
+  "incremental_comment": "Incremental mode is off so each run checks all mutants against the current tests.",
   "thresholds": {
     "high": 100,
     "low": 99,
