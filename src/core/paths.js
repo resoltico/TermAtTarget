@@ -35,12 +35,16 @@ function checkPathText(text) {
 
 const FILE_URL_PREFIX = "file://";
 
-function fileURLPath(text) {
+function fileURLLocation(text) {
     if (text.slice(0, FILE_URL_PREFIX.length).toLowerCase() !== FILE_URL_PREFIX) {
         throw refuse("pathBadEncoding");
     }
 
-    const location = text.slice(FILE_URL_PREFIX.length);
+    return text.slice(FILE_URL_PREFIX.length);
+}
+
+function fileURLPath(text) {
+    const location = fileURLLocation(text);
     const slash = location.indexOf("/");
 
     if (slash === -1) {
