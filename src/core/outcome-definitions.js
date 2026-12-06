@@ -39,9 +39,21 @@ const message = (id, values) => values === undefined
     ? (view) => view.say(id)
     : (view, params) => view.say(id, values(params, view));
 const changeSettings = message("settings.changeHint");
-const stayRemedy = (view, params) => params.stayOffered
-    ? view.say("rerunWithLinkLocation", { action: view.answer(LINK.STAY) })
-    : null;
+const MISSING_TARGET_REMEDY = Object.freeze({ RERUN_STAY: "rerunStay", SETTINGS_STAY: "settingsStay", NONE: "none" });
+const missingTargetRemedy = (fixMessage) => (view, { remedy }) => {
+    switch (remedy) {
+        case MISSING_TARGET_REMEDY.RERUN_STAY:
+            return view.say("missingTarget.rerunStay", { action: view.answer(LINK.STAY) });
+        case MISSING_TARGET_REMEDY.SETTINGS_STAY:
+            return view.say("missingTarget.settingsStay", {
+                label: view.settingLabel("link"), option: view.valueLabel("link", LINK.STAY)
+            });
+        case MISSING_TARGET_REMEDY.NONE:
+            return view.say(fixMessage);
+        default:
+            throw new RangeError(`Unknown missing target remedy: ${remedy}`);
+    }
+};
 
 const NATIVE_DETAILS = ["operation", "path", "domain", "code", "description"];
 const generalHeading = message("failure.heading");
@@ -61,6 +73,7 @@ const OUTCOMES = Object.freeze({
     pathNotLocalURL: simpleRefusal("pathNotLocalURL"),
     pathEncodedSeparator: simpleRefusal("pathEncodedSeparator"),
     pathBadEncoding: simpleRefusal("pathBadEncoding"),
+    pathTooLong: pathRefusal("pathTooLong"),
     pathRelative: simpleRefusal("pathRelative"),
     pathDotComponent: simpleRefusal("pathDotComponent"),
     multipleSelection: simpleRefusal("multipleSelection"),
@@ -81,17 +94,17 @@ const OUTCOMES = Object.freeze({
         message("terminalNeedsReadableFolder.summary", showTerminal), message("terminalNeedsReadableFolder.message", showLocation),
         changeSettings),
     selectionMissing: refusal(["path", "native"], message("selectedItemMissing.summary"), message("selectionMissing.message", showPath)),
-    linkTargetMissing: refusal(["path", "native", "stayOffered"], message("linkTargetMissing.summary"),
+    linkTargetMissing: refusal(["path", "native", "remedy"], message("linkTargetMissing.summary"),
         (view, { path, native }) => path === native.path
             ? view.say("linkTargetMissing.message", showPath({ path }, view))
-            : view.say("linkTargetMissing.missingPath", { ...showPath({ path }, view), missing: view.path(native.path) }), stayRemedy),
+            : view.say("linkTargetMissing.missingPath", { ...showPath({ path }, view), missing: view.path(native.path) }), missingTargetRemedy("linkTargetMissing.fix")),
     destinationMissing: refusal(["path", "native"], message("destinationMissing.summary"), message("destinationMissing.message", showPath)),
     itemGone: refusal([], message("selectedItemMissing.summary"), message("itemGone.message")),
     unusableInput: simpleRefusal("unusableInput"),
-    aliasTargetMissing: refusal(["native", "stayOffered"], message("aliasTargetMissing.summary"),
-        message("aliasTargetMissing.message", (params, view) => ({ label: view.settingLabel("link"), option: view.valueLabel("link", LINK.STAY) })), stayRemedy, changeSettings),
+    aliasTargetMissing: refusal(["path", "native", "remedy"], message("aliasTargetMissing.summary"),
+        message("aliasTargetMissing.originalMissing", showPath), missingTargetRemedy("aliasTargetMissing.fix")),
     locationUnreadable: refusal(["path"],
-        message("permissionDenied.summary"), message("permissionDenied.message", showPath), message("permissionDenied.settings")),
+        message("locationUnreadable.summary"), message("locationUnreadable.message", showPath), message("locationUnreadable.permissions")),
     aliasTargetNotLocal: pathRefusal("aliasTargetNotLocal"),
     destinationGone: pathRefusal("destinationGone"),
     destinationNotEnterable: pathRefusal("destinationNotEnterable"),
@@ -106,6 +119,7 @@ const OUTCOMES = Object.freeze({
     relativeResolutionPath: fault(["path"], message("relativeResolutionPath.message", showPath)),
     native: fault(NATIVE_DETAILS, nativeBody),
     permissionDenied: fault(NATIVE_DETAILS, nativeBody),
+    pathInvalidName: fault(NATIVE_DETAILS, nativeBody),
     symlinkLoop: fault(NATIVE_DETAILS, nativeBody),
     fileMissing: fault(NATIVE_DETAILS, nativeBody),
     aliasUnresolved: fault(NATIVE_DETAILS, nativeBody),
@@ -115,4 +129,4 @@ const OUTCOMES = Object.freeze({
     shortcutsInput: fault([], message("shortcutsInput.message"))
 });
 
-module.exports = { OUTCOMES, generalHeading };
+module.exports = { OUTCOMES, generalHeading, MISSING_TARGET_REMEDY };

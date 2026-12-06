@@ -1,4 +1,4 @@
-TERM AT TARGET 3.0.2 — SHORTCUTS INSTALLATION
+TERM AT TARGET 3.1.0 — SHORTCUTS INSTALLATION
 
 Source, releases and build attestation:
 
@@ -10,11 +10,13 @@ from source, see CONTRIBUTING.md in the source repository.
 Verifying what you downloaded
 =============================
 
-The attached release files have GitHub build attestations. With the GitHub
-CLI installed, verify the script and its SHA-256 checksum from the folder
-where you saved the files:
+The release files have GitHub build attestations. With the GitHub CLI
+installed and authenticated, verify the script and manifest from the
+folder where you saved both files, then check the script's checksum:
 
     gh attestation verify "Term-At-Target.jxa" \
+        --repo resoltico/TermAtTarget
+    gh attestation verify "SHA256SUMS" \
         --repo resoltico/TermAtTarget
     shasum --check SHA256SUMS
 
@@ -46,13 +48,25 @@ Install the Quick Action
    Run from the Shortcuts app without input to check the start prompt.
 
 Grant access to the selected location when macOS or Shortcuts asks.
+If macOS denies access, check the item's permissions in Finder's Get Info
+window. For protected folders such as Desktop or Documents, also check
+the access Shortcuts has been given. If macOS reaches its path-length limit,
+the alert shows the path macOS was asked to resolve. A link can cause this
+even when the displayed path looks short. Use shorter names or move the item
+or its target to a shallower folder.
+
+If the open command fails, the alert reports its exit status or the signal
+that stopped it. Check that the selected terminal app opens on its own.
+If the alert says that the window may still appear, check before running
+Term At Target again.
 
 Settings
 ========
 
-Run the shortcut without input and choose Settings…. Choose a setting
-and value, then choose Use to save it or Back to return without saving.
-Choose Done to close Settings. Available settings:
+Run the shortcut without input and choose Settings…. Select a setting
+and choose Change…. Select a value and choose Use to save it or Back
+to return without saving. Choose Done to close Settings.
+Available settings:
 
     Terminal app:                       Terminal / Ghostty / iTerm2 / kitty
     When a folder is selected:          Ask each time / Open inside /
@@ -94,7 +108,7 @@ https://www.gnu.org/licenses/agpl-3.0.html.
 When distributing the script or a modified version, preserve its license
 notices and make corresponding source available as the license requires.
 Find the matching source in the release's source archive or at
-https://github.com/resoltico/TermAtTarget/tree/v3.0.2.
+https://github.com/resoltico/TermAtTarget/tree/v3.1.0.
 The bundled Unicode data retains its own license notice. No separate
 commercial license is currently offered through the repository. See
 LICENSE-COMMERCIAL.md in the source repository.

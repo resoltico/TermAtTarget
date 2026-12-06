@@ -4,6 +4,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const load = () => import("../../../tools/lint/workflow-rules.mjs");
 
+const PINNED = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
+const workflow = (uses) => `jobs:\n  candidate:\n    steps:\n      - uses: ${uses}\n`;
+
 test("workflow files are recognised by extension", async () => {
     const { isWorkflow } = await load();
 
@@ -67,8 +70,8 @@ test("actionlint is given every workflow, by absolute path", async () => {
 
     await checkWorkflows({
         available: true,
-        files: ["quality.yml", "release.yml"],
-        read: () => Promise.resolve(""),
+        files: ["quality.yml", "build.yml"],
+        read: () => Promise.resolve(workflow(PINNED)),
         run: (files) => linted.push(...files)
     });
 
@@ -121,68 +124,42 @@ test("actionlint is invoked by name, with the workflows and inherited output", a
  * would have gone in unnoticed.
  */
 
-const PINNED = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
+test("pinned and repository-local actions are accepted", async () => {
+    const { assertPinned } = await load();
 
-test("a commit-pinned action is accepted", async () => {
-    const { unpinnedActions } = await load();
-
-    assert.deepEqual(unpinnedActions(`      - uses: ${PINNED}\n`), []);
+    assert.doesNotThrow(() => assertPinned("quality.yml", workflow(`"${PINNED}" # version note`)));
+    assert.doesNotThrow(() => assertPinned("quality.yml", workflow("./.github/actions/build")));
 });
 
-test("a tag, a branch or a bare name is refused", async () => {
-    const { unpinnedActions } = await load();
-    const loose = [
-        "actions/checkout@v4",
-        "actions/checkout@main",
-        "actions/checkout",
-        "actions/checkout@v4.1.1",
-        // Short SHAs are ambiguous and can be made to collide.
-        "actions/checkout@3d3c42e"
-    ];
+test("actions and reusable workflows require full commit pins in any YAML style", async () => {
+    const { assertPinned } = await load();
+    const text = [
+        "jobs:",
+        '  caller: { "uses": "org/repo/.github/workflows/check.yml@main" }',
+        "  candidate:",
+        "    steps:",
+        '      - { "uses": "actions/checkout@v4" }',
+        "      - uses: actions/checkout@3d3c42e",
+        "      - uses: actions/checkout"
+    ].join("\n");
 
-    for (const action of loose) {
-        assert.deepEqual(
-            unpinnedActions(`      - uses: ${action}\n`),
-            [action],
-            `${action} must be refused`
-        );
+    assert.throws(() => assertPinned("release.yml", text),
+        /release\.yml: .*check\.yml@main, actions\/checkout@v4, actions\/checkout@3d3c42e, actions\/checkout/u);
+});
+
+test("comments and shell script text that mention uses are not actions", async () => {
+    const { assertPinned } = await load();
+    const text = "jobs:\n  candidate:\n    steps:\n      # uses: fake/action@v4\n      - run: |\n          uses: text\n";
+
+    assert.doesNotThrow(() => assertPinned("quality.yml", text));
+});
+
+test("a missing or malformed job mapping cannot pass as a clean workflow", async () => {
+    const { assertPinned } = await load();
+
+    for (const text of ["", "jobs: {}", "jobs: []", "jobs: invalid"]) {
+        assert.throws(() => assertPinned("quality.yml", text), /must declare at least one job/u);
     }
-});
-
-test("a local action is part of this repository and needs no pin", async () => {
-    const { unpinnedActions } = await load();
-
-    assert.deepEqual(unpinnedActions("      - uses: ./.github/actions/build\n"), []);
-});
-
-test("every form the file uses is seen", async () => {
-    // Both the list-item form and the keyed form appear in these workflows.
-    const { unpinnedActions } = await load();
-
-    assert.deepEqual(
-        unpinnedActions("      - uses: a/b@v1\n        uses: c/d@v2\n"),
-        ["a/b@v1", "c/d@v2"]
-    );
-});
-
-test("the failure names the file and every loose action", async () => {
-    const { assertPinned } = await load();
-
-    assert.throws(
-        () => assertPinned("release.yml", "- uses: a/b@v1\n- uses: c/d@main\n"),
-        (error) => {
-            assert.match(error.message, /release\.yml/u);
-            assert.match(error.message, /a\/b@v1, c\/d@main/u, "separated");
-
-            return true;
-        }
-    );
-});
-
-test("a fully pinned workflow raises nothing", async () => {
-    const { assertPinned } = await load();
-
-    assert.doesNotThrow(() => assertPinned("quality.yml", `- uses: ${PINNED}\n`));
 });
 
 test("a workflow is read as text, from where workflows live", async () => {
@@ -212,7 +189,7 @@ test("the gate reads the workflows it was given", async () => {
         () => checkWorkflows({
             available: false,
             files: ["bad.yml"],
-            read: () => Promise.resolve("- uses: actions/checkout@v4\n")
+            read: () => Promise.resolve(workflow("actions/checkout@v4"))
         }),
         /must be pinned to a commit SHA/u
     );
@@ -221,7 +198,7 @@ test("the gate reads the workflows it was given", async () => {
         await checkWorkflows({
             available: false,
             files: ["good.yml"],
-            read: () => Promise.resolve(`- uses: ${PINNED}\n`)
+            read: () => Promise.resolve(workflow(PINNED))
         }),
         /1 workflows/u
     );
@@ -235,7 +212,7 @@ test("whether actionlint runs is decided by asking, not by an option", async () 
     const asked = [];
     const result = await checkWorkflows({
         files: ["good.yml"],
-        read: () => Promise.resolve(`- uses: ${PINNED}\n`),
+        read: () => Promise.resolve(workflow(PINNED)),
         probe: () => {
             asked.push("probed");
 
@@ -254,7 +231,7 @@ test("an explicit availability still overrides the probe", async () => {
         await checkWorkflows({
             available: false,
             files: ["good.yml"],
-            read: () => Promise.resolve(`- uses: ${PINNED}\n`),
+            read: () => Promise.resolve(workflow(PINNED)),
             probe: () => {
                 throw new Error("must not be consulted");
             }
@@ -263,38 +240,16 @@ test("an explicit availability still overrides the probe", async () => {
     );
 });
 
-test("multiple spaces anywhere in the line do not hide an action", async () => {
-    // YAML tolerates them, so the gate has to as well.
-    const { unpinnedActions } = await load();
+test("the commit pin must be the whole reference", async () => {
+    const { assertPinned } = await load();
 
-    assert.deepEqual(unpinnedActions("  -   uses:   a/b@v1\n"), ["a/b@v1"]);
-    assert.deepEqual(unpinnedActions("-\tuses:\ta/b@v1\n"), ["a/b@v1"]);
+    assert.doesNotThrow(() => assertPinned("quality.yml", workflow(PINNED)));
+    assert.throws(() => assertPinned("quality.yml", workflow(`${PINNED  }x`)), /must be pinned to a commit SHA/u);
 });
 
-test("a comment that mentions uses is not an action", async () => {
-    // Unanchored, the scanner would read the word out of prose and refuse a
-    // workflow for something that is not a step at all.
-    const { unpinnedActions } = await load();
-
-    assert.deepEqual(unpinnedActions("      # uses: actions/checkout@v4\n"), []);
-    assert.deepEqual(
-        unpinnedActions("      # explains why it uses: nothing\n"),
-        []
-    );
-});
-
-test("a commit pin must be the whole reference", async () => {
-    // Trailing characters after forty hex digits are not a longer commit;
-    // they are something else wearing one.
-    const { unpinnedActions } = await load();
-    const sha = "3d3c42e5aac5ba805825da76410c181273ba90b1";
-
-    assert.deepEqual(unpinnedActions(`- uses: a/b@${sha}\n`), []);
-    assert.deepEqual(unpinnedActions(`- uses: a/b@${sha}x\n`), [`a/b@${sha}x`]);
-});
 test("the hosted portable gate requires actionlint", async () => {
     const { checkWorkflows } = await load();
     await assert.rejects(() => checkWorkflows({
-        available: false, required: true, files: ["quality.yml"], read: () => Promise.resolve("")
+        available: false, required: true, files: ["quality.yml"], read: () => Promise.resolve(workflow(PINNED))
     }), /actionlint is required/u);
 });

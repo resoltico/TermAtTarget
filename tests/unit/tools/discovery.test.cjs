@@ -13,7 +13,7 @@ const os = require("node:os");
  */
 const loadDiscovery = () => import("../../../tools/lint/discovery.mjs");
 const ROOT = path.resolve(__dirname, "../../..");
-const SKIPPED = new Set(["node_modules", "dist", "build", ".git", ".stryker-tmp", "reports", "artifacts"]);
+const SKIPPED = new Set(["node_modules", "dist", ".git", ".stryker-tmp", "reports", "artifacts"]);
 
 function everySourceFile(directory, found = []) {
     const entries = fs

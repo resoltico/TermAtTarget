@@ -22,11 +22,11 @@ const APP = {
 function outcomeSamples(operations) {
     const sample = {
         ...DETAILS, native: DETAILS, terminal: "terminal", setting: "folder", saved: "unknown",
-        termination: "exit", seconds: 10, question: "start", stayOffered: true, cause: null, stopped: true, pid: null, cleanup: []
+        termination: "exit", seconds: 10, question: "start", remedy: "rerunStay", cause: null, stopped: true, pid: null, cleanup: []
     };
 
     return [
-        sample, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
+        sample, { ...sample, remedy: "none" }, { ...sample, remedy: "settingsStay" }, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
         { ...sample, stopped: false, pid: 12 }, { ...sample, stopped: false, cause: { failure: "Lost" }, cleanup: ["Failed"] },
         ...Object.values(operations).map((operation) => ({ ...sample, operation, description: null }))
     ];
@@ -125,5 +125,23 @@ test("production message owners render every declared catalog entry", ({ mock })
 
     for (const [catalog, ids] of used) {
         assert.deepEqual([...ids].sort(), Object.keys(catalog[SOURCE_LOCALE]).sort());
+    }
+});
+
+function assertCatalogVoice(catalog) {
+    for (const entries of Object.values(catalog)) {
+        for (const [id, text] of Object.entries(entries)) {
+            assert.doesNotMatch(text, /\b(?:cannot|could not|directory)\b|\u2019/iu, id);
+        }
+    }
+}
+
+test("both message catalogs use one catalog voice", () => {
+    const { CATALOG: interfaceCatalog } = require("../../../src/runtime/interface-messages.js");
+
+    assertCatalogVoice(CATALOG);
+    assertCatalogVoice(interfaceCatalog);
+    for (const text of ["cannot", "could not", "directory", "can\u2019t"]) {
+        assert.throws(() => assertCatalogVoice({ en: { example: text } }), { message: "example" });
     }
 });

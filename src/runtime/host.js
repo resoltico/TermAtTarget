@@ -8,11 +8,12 @@ const { createPreferences } = require("./preferences.js");
 const { createTerminalApps } = require("./terminal-apps.js");
 const { createFailureReport } = require("./failure-report.js");
 const { PREFERENCES_DOMAIN } = require("./executables.js");
+const { pathOf } = require("./given-path.js");
+const { readSelection } = require("./shortcuts-input.js");
 
 /*
- * The real host: the ports the core asks through, and the alert a failed run
- * is told in, built from the JXA globals once per run. AppKit is imported for NSWorkspace, which says whether a
- * terminal app is installed.
+ * Assemble the workflow's ports and the Shortcuts entry points once per run.
+ * AppKit supplies NSWorkspace for checking whether a terminal is installed.
  */
 
 // A fresh Objective-C out-parameter. Why this is $() and not Ref() is in
@@ -35,16 +36,21 @@ function createMacHost() {
     app.includeStandardAdditions = true;
 
     const bridge = { ns: $, objc: ObjC, outParameter, now };
-    const files = createFoundation(bridge);
     const locale = SOURCE_LOCALE;
+    const readPath = (value) => pathOf(bridge, value);
+    const { ask, chooseFolder } = createQuestions(app, locale);
 
     return {
-        files,
+        workflow: {
+            files: createFoundation(bridge),
+            preferences: createPreferences(bridge, PREFERENCES_DOMAIN),
+            terminals: createTerminalApps(bridge),
+            ask,
+            chooseFolder: (terminal) => readPath(chooseFolder(terminal)),
+            settingsScreen: createSettingsScreen(app, locale)
+        },
+        readSelection: (input) => readSelection(input, readPath),
         locale,
-        preferences: createPreferences(bridge, PREFERENCES_DOMAIN),
-        terminals: createTerminalApps(bridge, files),
-        ...createQuestions(app, locale),
-        settingsScreen: createSettingsScreen(app, locale),
         report: createFailureReport(app, locale)
     };
 }

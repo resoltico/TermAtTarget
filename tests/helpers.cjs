@@ -18,10 +18,6 @@ function filesystem(items, record) {
     return {
         home: () => "/Users/test",
         isPackage: (path) => items[path]?.package === true,
-        pathOf(value) {
-            record("path", value);
-            return String(value);
-        },
         inspect(path) {
             record("inspect", path);
 

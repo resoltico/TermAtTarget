@@ -30,10 +30,12 @@ test("an engine without the v flag gets no emoji exception, and still loads", ()
     assert.deepEqual([...emojiPositions([..."null"], null)], [], "not a search for the text null");
 });
 
-test("positions are counted in code points, not UTF-16 units", () => {
-    const characters = [...`x${String.fromCodePoint(0x1F469, 0x200D, 0x1F4BB)}y`];
+test("positions count gaps and consecutive matches in code points", () => {
+    const emoji = String.fromCodePoint(0x1F469, 0x200D, 0x1F4BB);
+    const supplementaryLetter = String.fromCodePoint(0x20000);
+    const characters = [...`${supplementaryLetter}${emoji}x${supplementaryLetter}${emoji}${emoji}y`];
 
-    assert.deepEqual([...emojiPositions(characters, emojiMatcher())], [1, 2, 3]);
+    assert.deepEqual([...emojiPositions(characters, emojiMatcher())], [1, 2, 3, 6, 7, 8, 9, 10, 11]);
 });
 
 test("a joiner or non-joiner directly after a virama is writing", () => {

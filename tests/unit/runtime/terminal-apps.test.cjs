@@ -14,7 +14,7 @@ const { nil } = require("./fake-foundation.cjs");
 
 function launcher(options, id = "terminal") {
     const fake = fakeTask(options);
-    const apps = createTerminalApps(fake.bridge, fake.files);
+    const apps = createTerminalApps(fake.bridge);
 
     return { ...fake, launch: (path) => apps.launch({ terminal: id, path }) };
 }
@@ -53,7 +53,7 @@ test("a request open accepted is done", () => {
 test("a launch that fails says so with macOS's reason", () => {
     const { launch } = launcher({ start: false });
 
-    assert.throws(() => launch("/work"), { kind: "native", params: { operation: "launch", path: "/work", domain: "TestDomain", code: 1, description: "native-error" } });
+    assert.throws(() => launch("/work"), { kind: "native", params: { operation: "launch", path: "/work", domain: "NSCocoaErrorDomain", code: 1, description: "native-error" } });
 });
 
 test("an unsuccessful exit reports the status, and what to check", () => {
@@ -97,7 +97,7 @@ test("each app is named as itself in what is said", () => {
     const { launch } = launcher({ status: 1 }, "ghostty");
 
     assert.throws(() => launch("/work"), { kind: "launchFailed", params: { terminal: "ghostty", path: "/work", termination: "exit", code: 1 } });
-    assert.throws(() => launcher({ start: false }, "ghostty").launch("/work"), { kind: "native", params: { operation: "launch", path: "/work", domain: "TestDomain", code: 1, description: "native-error" } });
+    assert.throws(() => launcher({ start: false }, "ghostty").launch("/work"), { kind: "native", params: { operation: "launch", path: "/work", domain: "NSCocoaErrorDomain", code: 1, description: "native-error" } });
     assert.throws(() => launcher({ runsFor: Infinity }, "ghostty").launch("/work"), { kind: "launchUnconfirmed", params: { terminal: "ghostty", path: "/work", seconds: 10, cause: null, stopped: true, pid: 4242, cleanup: [] } });
 });
 
@@ -120,7 +120,7 @@ function workspace(installed) {
         }
     };
 
-    return { apps: createTerminalApps({ ns }, {}), asked };
+    return { apps: createTerminalApps({ ns }), asked };
 }
 
 test("an app Launch Services knows by its identifier is installed", () => {

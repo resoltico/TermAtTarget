@@ -56,5 +56,30 @@ test("a link can offer only Follow without resolving the target or suggesting St
     });
 
     assert.throws(() => destination(selected(link), { ...DEFAULTS, terminal: "kitty" }, ...ports(io)),
-        (error) => error.kind === "linkTargetMissing" && error.params.stayOffered === false);
+        (error) => error.kind === "linkTargetMissing" && error.params.remedy === "none");
+});
+
+test("a followed alias with an unusable parent has no Stay remedy", () => {
+    const path = "/work/alias";
+    const native = { operation: "resolveAlias", path, domain: "test", code: 4, description: "missing" };
+    const io = fixture({ [path]: { kind: "alias" } }, {
+        canRead: () => false,
+        resolveAlias() { throw fault("aliasUnresolved", native); }
+    });
+
+    assert.throws(() => destination(selected(path), { ...DEFAULTS, terminal: "ghostty", link: "follow" }, ...ports(io)),
+        { kind: "aliasTargetMissing", params: { path, native, remedy: "none" } });
+});
+
+test("following a link to a broken alias names that alias and offers a rerun", () => {
+    const link = "/work/link";
+    const alias = "/work/alias";
+    const native = { operation: "resolveAlias", path: alias, domain: "test", code: 4, description: "missing" };
+    const io = fixture({ [link]: { kind: "symlink", target: alias }, [alias]: { kind: "alias" } }, {
+        ask: () => "follow",
+        resolveAlias() { throw fault("aliasUnresolved", native); }
+    });
+
+    assert.throws(() => destination(selected(link), DEFAULTS, ...ports(io)),
+        { kind: "aliasTargetMissing", params: { path: alias, native, remedy: "rerunStay" } });
 });

@@ -46,10 +46,10 @@ test("full paths in an actual alert expose bidi controls that JSON spelling keep
 test("unrecognised settings report the labels and how to change the value", () => {
     assert.deepEqual(failureReport(refuse("settingUnrecognised", { setting: "link", saved: "unknown" })), {
         heading: "The saved value of “When an alias or link is selected” isn't recognised",
-        message: `The saved value of “When an alias or link is selected”, "unknown", isn't one of Ask each time, Follow it, or Open where it is. ${HINT}`
+        message: `It's saved as "unknown", which isn't one of Ask each time, Follow it, or Open where it is. ${HINT}`
     });
     assert.equal(failureReport(refuse("settingUnrecognised", { setting: "link", saved: 123 })).message,
-        `The saved value of “When an alias or link is selected”, 123, isn't one of Ask each time, Follow it, or Open where it is. ${HINT}`);
+        `It's saved as 123, which isn't one of Ask each time, Follow it, or Open where it is. ${HINT}`);
 });
 
 test("a relative path alert asks for an absolute replacement", () => {
@@ -64,15 +64,10 @@ test("native faults keep their specific operation and present path text safely",
 
     assert.deepEqual(failureReport(fault("native", details)), {
         heading: GENERAL,
-        message: 'macOS could not inspect "/\u{2068}a\\u{202E}txt\u{2069}".\n\nDetails from macOS: \u{2068}"Bad \\u{202E}txt"\u{2069} (\u{2068}TestDomain\u{2069} 3).'
+        message: 'macOS couldn\'t inspect "/\u{2068}a\\u{202E}txt\u{2069}".\n\nDetails from macOS: \u{2068}"Bad \\u{202E}txt"\u{2069} (\u{2068}TestDomain\u{2069} 3).'
     });
     assert.deepEqual(failureReport(fault("native", { ...DETAILS, description: null, domain: null, code: null })),
-        { heading: GENERAL, message: "macOS could not inspect /\u{2068}x\u{2069}.\n\nmacOS did not provide further details." });
-    assert.deepEqual(failureReport(refuse("aliasTargetMissing", { native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: true })), {
-        heading: "The alias's original can't be found",
-        message: "Set “When an alias or link is selected” to Open where it is in Settings to open the folder containing the alias. " +
-            `Run Term At Target again and choose Open Where It Is to open the folder containing the link. ${HINT}`
-    });
+        { heading: GENERAL, message: "macOS couldn't inspect /\u{2068}x\u{2069}.\n\nmacOS did not provide further details." });
 });
 
 test("a pending launch reports deadline, lost observation, and cleanup separately", () => {
@@ -83,23 +78,10 @@ test("a pending launch reports deadline, lost observation, and cleanup separatel
     const warning = "The window may still appear. Check before running Term At Target again.";
 
     assert.equal(message({}), `${start} ${deadline} ${warning}`);
-    assert.equal(message({ stopped: false }), `${start} ${deadline} ${warning} open (process 12) was told to stop, but may still be running.`);
+    assert.equal(message({ stopped: false }), `${start} ${deadline} ${warning} The open command (process 12) was told to stop, but may still be running.`);
     assert.equal(message({ stopped: false, pid: null, cause: { failure: new Error("Lost.") }, cleanup: [new Error("Gone.")] }),
-        `${start}. ${warning} The status of open could not be read. \u{2068}Lost.\u{2069} open was told to stop, but may still be running. ` +
-        "Stopping open also failed. \u{2068}Gone.\u{2069}");
-});
-
-test("a fixed alias uses Settings and an offered link button requires a rerun", () => {
-    const alias = failureReport(refuse("aliasTargetMissing", {
-        native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: false
-    }));
-    const typed = (stayOffered) => failureReport(refuse("linkTargetMissing", { path: "/link", native: DETAILS, stayOffered }));
-
-    assert.doesNotMatch(alias.message, /choose Open Where It Is/iu);
-    assert.match(alias.message, /Set “When an alias or link is selected” to Open where it is in Settings/u);
-    assert.match(typed(true).message, /Run Term At Target again and choose Open Where It Is/u);
-    assert.equal(typed(false).message, "While following the link at /\u{2068}link\u{2069}, Term At Target couldn't find /\u{2068}x\u{2069}. " +
-        "Select the link’s containing folder or choose an existing target.");
+        `${start}. ${warning} The open command's status couldn't be read. \u{2068}Lost.\u{2069} The open command was told to stop, but may still be running. ` +
+        "Stopping the open command also failed. \u{2068}Gone.\u{2069}");
 });
 
 test("missing-file recovery identifies the item and only the link target differs", () => {
@@ -107,7 +89,7 @@ test("missing-file recovery identifies the item and only the link target differs
 
     for (const [kind, heading, recovery, extra] of [
         ["selectionMissing", "The selected item can't be found", "Select an existing item", {}],
-        ["linkTargetMissing", "The link target is missing", "Select the link’s containing folder", { stayOffered: false }],
+        ["linkTargetMissing", "The link target is missing", "Fix the link or select another item.", { remedy: "none" }],
         ["destinationMissing", "The destination can't be found", "Choose an existing folder", {}]
     ]) {
         const report = failureReport(refuse(kind, { path: "/received", native, ...extra }));
@@ -122,13 +104,13 @@ test("missing-file recovery identifies the item and only the link target differs
 
 test("signal reports identify the signal number", () => {
     const report = failureReport(refuse("launchFailed", { terminal: "terminal", path: "/work", termination: "signal", code: 11 }));
-    assert.match(report.message, /open stopped with signal 11\./u);
+    assert.match(report.message, /The open command was stopped by signal 11\./u);
 });
 
-test("an inaccessible location suggests checking privacy access", () => {
+test("an inaccessible location suggests checking permissions and Shortcuts access", () => {
     assert.deepEqual(failureReport(refuse("locationUnreadable", { path: "/work" })), {
         heading: "Term At Target can't read this location",
         message: "macOS denied access to /\u{2068}work\u{2069}. " +
-            "Check that Term At Target is allowed to read it in System Settings › Privacy & Security, or choose another item."
+            "Check its permissions in Finder's Get Info window, or choose another item. If it's in a folder macOS protects, such as Desktop or Documents, also check the access Shortcuts has been given."
     });
 });

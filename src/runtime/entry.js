@@ -1,6 +1,5 @@
 "use strict";
 
-const { readSelection } = require("./shortcuts-input.js");
 const { failureReport } = require("../core/failure-report.js");
 const { execute } = require("../core/workflow.js");
 const { createMacHost } = require("./host.js");
@@ -36,7 +35,7 @@ function run(input) {
     const host = createMacHost();
 
     try {
-        finish(execute(readSelection(input, host.files), host));
+        finish(execute(host.readSelection(input), host.workflow));
     } catch (error) {
         try {
             host.report(error);

@@ -1,6 +1,4 @@
 /*
- * Dependency-free source gate.
- *
  * Each family of checks lives in its own module under tools/lint/; this file
  * only sequences them.
  */
@@ -31,5 +29,5 @@ const settings = await checkSettingsDocs();
 console.log(
     `syntax and static policy checks passed for ${files.length} files ` +
     `(${workflowStatus}; language target: ${languageTarget}; ${consistency}; ` +
-    `${ignored} ignore rules, ${documents} documents, ${settings} settings documented; ${unicode})`
+    `${ignored} generated directories ignored, ${documents} documents, ${settings} settings documented; ${unicode})`
 );

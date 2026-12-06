@@ -40,23 +40,25 @@ function emojiMatcher(Pattern = RegExp) {
     }
 }
 
-// Positions (in code points) inside a recommended emoji, found by `matcher`.
-function emojiPositions(characters, matcher) {
-    const kept = new Set();
-
-    if (matcher === null) {
-        return kept;
-    }
-
-    const text = characters.join("");
+function* emojiOffsets(text, matcher) {
+    let end = 0;
+    let position = 0;
 
     for (const match of text.matchAll(matcher)) {
-        const start = [...text.slice(0, match.index)].length;
+        // RegExp offsets count code units. Count only the gap since the
+        // preceding match to locate this one in the code point array.
+        const start = position + [...text.slice(end, match.index)].length;
+        const points = [...match[0]];
 
-        [...match[0]].forEach((unused, offset) => kept.add(start + offset));
+        yield* points.map((unused, offset) => start + offset);
+        position = start + points.length;
+        end = match.index + match[0].length;
     }
+}
 
-    return kept;
+// Positions (in code points) inside a recommended emoji, found by `matcher`.
+function emojiPositions(characters, matcher) {
+    return new Set(matcher === null ? [] : emojiOffsets(characters.join(""), matcher));
 }
 
 // The nearest code point from `index` in `step` direction that is not

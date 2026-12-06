@@ -18,9 +18,6 @@ import { metadata } from "../repository.mjs";
  * not in 15.4, even though its built-ins are. That is why static blocks appear
  * here despite the ES2022 parse accepting them.
  *
- * Known gap: regular-expression *flags* are not inspected, so the ES2022 `d`
- * flag would not be caught here. Nothing in src/ uses it, and ESLint requires
- * every regex to carry `u`, which makes an accidental `d` unlikely.
  */
 export const LATE_FEATURES = [
     ["static {", "Safari 16.4 / macOS 13.3", "a plain assignment after the class"],

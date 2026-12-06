@@ -17,14 +17,13 @@ function reportView(locale) {
     return {
         externalDetail, name: presentName, path: presentPath,
         say: (id, params) => render(locale, id, params),
-        answer: (answer) => answerLabel(locale, answer),
+        answer: (answer, via) => answerLabel(locale, answer, via),
         settingLabel: (key) => settingLabel(locale, key),
         valueLabel: (key, value) => valueLabel(locale, key, value),
         settingDetails(setting, saved) {
             const names = SETTINGS[setting].values.map((value) => valueLabel(locale, setting, value));
 
             return {
-                label: settingLabel(locale, setting),
                 saved: formatSaved(saved, locale),
                 values: new Intl.ListFormat(locale, { type: "disjunction" }).format(names)
             };
@@ -39,7 +38,7 @@ function failureReport(locale, error) {
         const { heading, body, remedies } = OUTCOMES[error.kind];
         const sentences = [body(view, error.params), ...remedies.map((remedy) => remedy(view, error.params))];
 
-        return { heading: heading(view, error.params), message: sentences.filter((sentence) => sentence !== null).join(" ") };
+        return { heading: heading(view, error.params), message: sentences.join(" ") };
     }
 
     return { heading: generalHeading(view), message: externalDetail(error) };
@@ -49,4 +48,4 @@ function refusalBody(locale, refusal) {
     return OUTCOMES[refusal.kind].body(reportView(locale), refusal.params);
 }
 
-module.exports = { failureReport, refusalBody };
+module.exports = { failureReport, refusalBody, reportView };

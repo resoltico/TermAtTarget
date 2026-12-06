@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { parse } from "yaml";
 import { root } from "../repository.mjs";
 
 const WORKFLOW_ROOT = ".github/workflows";
@@ -37,41 +38,59 @@ export function selectWorkflows(entries) {
  * their version comments, so pinning costs nothing to maintain — but nothing
  * enforced it, and a single unpinned line would have gone unnoticed.
  */
-const USES = /^\s*(?:-\s*)?uses:\s*(?<action>\S+)/gmu;
 const COMMIT_PINNED = /@[\da-f]{40}$/u;
 
-export function unpinnedActions(text) {
-    return [...String(text).matchAll(USES)]
-        .map((match) => match.groups.action)
+function jobsFrom(workflow) {
+    const jobs = workflow?.jobs;
+
+    if (!jobs || typeof jobs !== "object" || Array.isArray(jobs) || Object.keys(jobs).length === 0) {
+        throw new Error("A workflow must declare at least one job.");
+    }
+
+    return jobs;
+}
+
+function assertPinnedJobs(file, jobs) {
+    const loose = Object.values(jobs)
+        .flatMap((job) => [job, ...(job.steps ?? [])])
+        .filter((entry) => Object.hasOwn(entry, "uses"))
+        .map((entry) => entry.uses)
         // A local action is part of this repository and moves with it.
         .filter((action) => !action.startsWith("./"))
         .filter((action) => !COMMIT_PINNED.test(action));
-}
-
-export function assertPinned(file, text) {
-    const loose = unpinnedActions(text);
 
     if (loose.length > 0) {
         throw new Error(
-            `${file}: actions must be pinned to a commit SHA, not a tag: ${
-                loose.join(", ")}`
+            `${file}: actions must be pinned to a commit SHA, not a tag: ${loose.join(", ")}`
         );
     }
 }
 
-const RELEASE_JOB = /^ {2}(?<name>[\w-]+):\n(?<body>(?:^ {4,}.*(?:\n|$)|^\n)*)/gmu;
-const RENDERS_ARTIFACT = /\b(?:npm run (?:build|lint|quality|test:integration:macos)|node (?:tools\/(?:build|lint)\.mjs|tests\/integration\/macos\.mjs))(?=\s|$|[;&|])/u;
-const JOB_ENV = /^ {4}env:\n(?<variables>(?:^ {6}.*(?:\n|$))*)/mu;
-const TAG_FROM_REF = /^ {6}TERM_AT_TARGET_RELEASE_TAG: \$\{\{ github\.ref_name \}\}[^\S\n]*$/mu;
+export function assertPinned(file, text) {
+    assertPinnedJobs(file, jobsFrom(parse(text)));
+}
 
-export function assertReleaseIdentity(text) {
-    const jobs = text.split(/^jobs:\n/mu)[1] ?? "";
+const TAG_VARIABLE = "TERM_AT_TARGET_RELEASE_TAG";
+const TAG_FROM_REF = /^\$\{\{[ \t]*github\.ref_name[ \t]*\}\}$/u;
 
-    for (const { groups: { name, body } } of jobs.matchAll(RELEASE_JOB)) {
-        if (RENDERS_ARTIFACT.test(body) && !TAG_FROM_REF.test(JOB_ENV.exec(body)?.groups.variables ?? "")) {
-            throw new Error(`release.yml: ${name} renders the artifact and must set TERM_AT_TARGET_RELEASE_TAG from github.ref_name.`);
+function checkReleaseIdentity(workflow, jobs) {
+    if (!TAG_FROM_REF.test(workflow.env?.[TAG_VARIABLE])) {
+        throw new Error(`release.yml must set ${TAG_VARIABLE} from github.ref_name at workflow scope.`);
+    }
+
+    for (const [name, job] of Object.entries(jobs)) {
+        const overridesTag = [job, ...(job.steps ?? [])].some(({ env }) => Object.hasOwn(env ?? {}, TAG_VARIABLE));
+
+        if (overridesTag) {
+            throw new Error(`release.yml: ${name} must inherit ${TAG_VARIABLE} from the workflow.`);
         }
     }
+}
+
+export function assertReleaseIdentity(text) {
+    const workflow = parse(text);
+
+    checkReleaseIdentity(workflow, jobsFrom(workflow));
 }
 
 async function workflowFiles() {
@@ -93,8 +112,7 @@ export function hasActionlint(probe = probeActionlint) {
 }
 
 /*
- * Workflows live in one place and are text, not bytes: read as a Buffer the
- * pinning patterns would match nothing and every workflow would look clean.
+ * Workflows live in one place. Both policy checks consume parsed YAML.
  */
 export function readWorkflow(file, read = readFile) {
     return read(path.join(root, WORKFLOW_ROOT, file), "utf8");
@@ -113,11 +131,12 @@ function withoutActionlint(count, required) {
 }
 
 async function checkWorkflow(file, read) {
-    const text = await read(file);
+    const workflow = parse(await read(file));
+    const jobs = jobsFrom(workflow);
 
-    assertPinned(file, text);
+    assertPinnedJobs(file, jobs);
     if (file === "release.yml") {
-        assertReleaseIdentity(text);
+        checkReleaseIdentity(workflow, jobs);
     }
 }
 
@@ -137,8 +156,7 @@ export async function checkWorkflows(options = {}) {
     }
 
     // A non-zero exit throws, which fails the gate. Injected like the probe,
-    // so the branch can be exercised on a machine that does not have
-    // actionlint — which every Linux runner in this repository is.
+    // so both outcomes can be exercised on a machine without actionlint.
     run(found.map((file) => path.join(root, WORKFLOW_ROOT, file)));
 
     return `${found.length} workflows, actionlint passed`;

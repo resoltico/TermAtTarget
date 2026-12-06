@@ -104,6 +104,19 @@ export async function checkSelectionCwd(invoke, temp) {
     return true;
 }
 
+async function checkTerminal(invoke, temp, id) {
+    const wasRunning = isRunning(id);
+
+    try {
+        await opensAt(invoke, temp, id);
+        await checkSearchOnly(invoke, temp, id);
+    } finally {
+        if (!wasRunning) {
+            quit(id);
+        }
+    }
+}
+
 // Terminal ships with macOS, so it must be among the apps installed.
 export async function checkTerminals(invoke, temp) {
     const installed = invoke("installed", JSON.stringify(TERMINALS.map((terminal) => terminal.id)));
@@ -112,16 +125,8 @@ export async function checkTerminals(invoke, temp) {
         throw new Error("Terminal is not reported installed.");
     }
 
-    // An app this check started is quit again; one already running is left as it was.
     for (const id of installed) {
-        const wasRunning = isRunning(id);
-
-        await opensAt(invoke, temp, id);
-        await checkSearchOnly(invoke, temp, id);
-
-        if (!wasRunning) {
-            quit(id);
-        }
+        await checkTerminal(invoke, temp, id);
     }
 
     return installed;

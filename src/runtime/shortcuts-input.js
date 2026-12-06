@@ -45,7 +45,7 @@ function selectionOf(input) {
     return input[0];
 }
 
-function readSelection(input, files) {
+function readSelection(input, pathOf) {
     const selection = selectionOf(input);
 
     if (selection === null || selection === undefined) {
@@ -57,7 +57,7 @@ function readSelection(input, files) {
         throw refuse("multipleSelection");
     }
 
-    return items.length === 0 ? null : files.pathOf(items[0]);
+    return items.length === 0 ? null : pathOf(items[0]);
 }
 
 module.exports = { selectionOf, readSelection };

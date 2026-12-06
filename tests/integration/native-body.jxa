@@ -4,10 +4,10 @@ function run(argv) {
     ObjC.import("Foundation");
     const mode = argv[0];
     const base = argv[1];
-    const host = __TermAtTarget.createMacHost();
+    const { workflow: host, readSelection, locale } = __TermAtTarget.createMacHost();
     const bridge = { ns: $, objc: ObjC, outParameter: function () { return $(); },
         now: function () { return $.NSProcessInfo.processInfo.systemUptime; } };
-    const files = __TermAtTarget.createFoundation(bridge);
+    const { files } = host;
     function insist(condition, label) {
         if (!condition) { throw new Error("Native assertion failed: " + label); }
     }
@@ -52,7 +52,7 @@ function run(argv) {
         const ports = Object.assign({}, host, {
             preferences: { load: function () { return { terminal: "terminal", folder: "inside", link: "follow" }; } }
         });
-        return JSON.stringify(__TermAtTarget.execute(__TermAtTarget.readSelection(argv[2], files), ports));
+        return JSON.stringify(__TermAtTarget.execute(readSelection(argv[2]), ports));
     }
     if (mode === "installed") {
         return JSON.stringify(JSON.parse(argv[2]).filter(function (id) { return host.terminals.isInstalled(id); }));
@@ -61,7 +61,7 @@ function run(argv) {
         return JSON.stringify(preferencesMode(bridge, argv[2], argv[3], argv[4]));
     }
     if (mode === "supervise") {
-        return JSON.stringify(superviseMode(bridge, files, base));
+        return JSON.stringify(superviseMode(bridge, base));
     }
     if (mode === "present-setting") {
         return JSON.stringify(__TermAtTarget.failureReport("en", __TermAtTarget.refuse("settingUnrecognised", {
@@ -75,7 +75,7 @@ function run(argv) {
         return JSON.stringify(presentMode(JSON.parse(argv[2])));
     }
     if (mode === "dialogs") {
-        return JSON.stringify(dialogsMode(host, base));
+        return JSON.stringify(dialogsMode(host, readSelection, locale, base));
     }
     insist(mode === "main", "recognized test mode");
     const passed = [];
@@ -108,18 +108,18 @@ function run(argv) {
     record(host.files.inspect(base + "/relative-link").kind === "symlink", "lstat-like-symlink-classification");
     record(files.isPackage(base + "/Demo.app") === true && files.isPackage(base + "/folder") === false, "package-metadata-asked-on-its-own");
     fails(function () { files.isPackage(base + "/missing"); }, kindIs("fileMissing"), "package-metadata-failure-reaches-the-core");
-    record(host.files.pathOf(Path(base + "/folder-alias")) === base + "/folder-alias", "path-preserves-alias-pathname");
-    record(host.files.pathOf($(base + "/file.txt")) === base + "/file.txt", "nsstring-input");
+    record(readSelection(Path(base + "/folder-alias")) === base + "/folder-alias", "path-preserves-alias-pathname");
+    record(readSelection($(base + "/file.txt")) === base + "/file.txt", "nsstring-input");
     const reference = $.NSURL.fileURLWithPath(base + "/file.txt").fileReferenceURL;
     record(/^file:\/\/\/\.file\/id=/.test(ObjC.unwrap(reference.absoluteString)), "a-file-reference-url-fixture-is-one");
-    record(decodeURIComponent(host.files.pathOf(reference).replace(/^file:\/\//, "")) === base + "/file.txt", "a-file-reference-url-reads-as-its-path");
+    record(decodeURIComponent(readSelection(reference).replace(/^file:\/\//, "")) === base + "/file.txt", "a-file-reference-url-reads-as-its-path");
     for (const suffix of NATIVE_FIXTURES.textualSuffixes) {
         const text = ObjC.unwrap(reference.absoluteString) + suffix;
-        fails(function () { host.files.pathOf(text); }, kindIs(suffix.toLowerCase() === "/%2f" ? "pathEncodedSeparator" : "pathBadEncoding"), "textual-reference:" + suffix);
+        fails(function () { readSelection(text); }, kindIs(suffix.toLowerCase() === "/%2f" ? "pathEncodedSeparator" : "pathBadEncoding"), "textual-reference:" + suffix);
     }
     for (const suffix of NATIVE_FIXTURES.nativeSuffixes) {
         const nativeURL = $.NSURL.URLWithString(ObjC.unwrap(reference.absoluteString) + suffix);
-        fails(function () { host.files.pathOf(nativeURL); }, kindIs(suffix.toLowerCase() === "/%2f" ? "pathEncodedSeparator" : "pathBadEncoding"), "native-reference:" + suffix);
+        fails(function () { readSelection(nativeURL); }, kindIs(suffix.toLowerCase() === "/%2f" ? "pathEncodedSeparator" : "pathBadEncoding"), "native-reference:" + suffix);
     }
     record(host.files.readLink(base + "/relative-link") === "folder", "relative-link-content-preserved");
     record(host.files.resolveAlias(base + "/folder-alias") === base + "/folder", "alias-target-resolution");
@@ -147,13 +147,13 @@ function run(argv) {
             preferences: { load: function () { return { terminal: null, folder: folder, link: link }; } },
             terminals: { isInstalled: function () { return true; }, launch: function (request) { opened.push(request.path); } },
             ask: function (question) { return question.usual; },
-            chooseFolder: function () { return Path(base + "/folder"); }
+            chooseFolder: function () { return base + "/folder"; }
         };
     }
     function check(input, folder, link, expected, label) {
         const previous = opened.length;
         const ports = planned(folder, link);
-        const outcome = __TermAtTarget.execute(__TermAtTarget.readSelection(input, ports.files), ports);
+        const outcome = __TermAtTarget.execute(readSelection(input), ports);
         record(outcome.kind === "opened" && outcome.path === expected &&
             opened.length === previous + 1 && opened[previous] === expected, label);
     }
@@ -193,11 +193,11 @@ function run(argv) {
     const count = opened.length;
     const configured = planned("inside", "follow");
     function refused(input, configured, kind, label, expectedPath) {
-        const outcome = __TermAtTarget.execute(__TermAtTarget.readSelection(input, configured.files), configured);
+        const outcome = __TermAtTarget.execute(readSelection(input), configured);
         record(outcome.kind === "refused" && outcome.refusal.kind === kind &&
             (expectedPath === undefined || outcome.refusal.params.path === expectedPath), label);
     }
-    fails(function () { __TermAtTarget.readSelection([base + "/file.txt", base + "/folder"], host.files); },
+    fails(function () { readSelection([base + "/file.txt", base + "/folder"]); },
         kindIs("multipleSelection"), "multiple-selection-rejected-before-path-conversion");
     refused(["file://" + base + "/lexical%252F/%2e%2e/child.txt"], configured,
         "pathDotComponent", "encoded-dot-component-refused-before-filesystem-traversal");
@@ -208,6 +208,30 @@ function run(argv) {
     refused([base + "/chain-39-0/child.txt"], configured, "tooManyLinks", "39-link-component-is-refused", base + "/chain-39-0/child.txt");
     refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
     refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
+
+    const overlong = base + "/" + "x".repeat(256);
+    refused([overlong], configured, "pathTooLong", "overlong-component-is-refused", overlong);
+
+    const shortLink = base + "/short-link";
+    insist($.NSFileManager.defaultManager.createSymbolicLinkAtPathWithDestinationPathError(shortLink, "x".repeat(256), $()),
+        "link to an overlong component fixture");
+    const followed = __TermAtTarget.execute(shortLink, configured);
+    insist(followed.kind === "refused" && followed.refusal.kind === "pathTooLong" &&
+        followed.refusal.params.path === overlong && opened.length === count, "following the short link must refuse its overlong target before launch");
+    const lengthReport = __TermAtTarget.failureReport("en", followed.refusal);
+    record(lengthReport.heading === "The path is too long" &&
+        lengthReport.message.includes(__TermAtTarget.presentPath(overlong)), "followed-overlong-target-is-named", JSON.stringify(lengthReport));
+
+    const throughShortLink = shortLink + "/child";
+    const previous = opened.length;
+    const throughPrefix = __TermAtTarget.execute(throughShortLink, configured);
+    insist(throughPrefix.kind === "refused" && throughPrefix.refusal.kind === "pathTooLong" &&
+        throughPrefix.refusal.params.path === throughShortLink && opened.length === previous,
+        "an overlong symlink prefix target must refuse the short operand before launch");
+    const prefixReport = __TermAtTarget.failureReport("en", throughPrefix.refusal);
+    const expectedMessage = "macOS reached its path-length limit while resolving " + __TermAtTarget.presentPath(throughShortLink) + ".";
+    record(prefixReport.heading === "The path is too long" && prefixReport.message === expectedMessage,
+        "overlong-symlink-prefix-names-the-operand", JSON.stringify(prefixReport));
 
     const unreadableAlias = base + "/unreadable-alias";
     fails(function () { host.files.resolveAlias(unreadableAlias); }, function (error) {
