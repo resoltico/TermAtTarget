@@ -41,6 +41,7 @@ export const NATIVE_FIXTURES = Object.freeze({
         "unreadable-alias-stay-opens-the-parent": "staying at an unreadable alias opens its containing folder",
         "overlong-component-is-refused": "an overlong path component is refused",
         "followed-overlong-target-is-named": "the path-length alert names the overlong target of a followed link",
+        "overlong-symlink-prefix-names-the-operand": "the path-length alert names the short path supplied through a symlink prefix",
         "unreadable-alias-bookmark-code-is-classified": "Cocoa 513 while reading the alias bookmark is a permission denial",
         "unreadable-alias-follow-explains-read-denial": "following an unreadable alias refuses before launch with read guidance",
         "broken-alias-opens-where-it-is": "broken alias opens where it is",

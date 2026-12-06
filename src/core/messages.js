@@ -51,7 +51,7 @@ const CATALOG = Object.freeze({
         "linkTargetMissing.message": "The link at {path} has a missing target.",
         "linkTargetMissing.missingPath": "While following the link at {path}, Term At Target couldn't find {missing}.",
         "pathTooLong.summary": "The path is too long",
-        "pathTooLong.message": "macOS can't use {path} because a name in it, or the whole path, is longer than macOS allows.",
+        "pathTooLong.message": "macOS reached its path-length limit while resolving {path}.",
         "locationUnreadable.summary": "Term At Target can't read this location",
         "locationUnreadable.message": "macOS denied access to {path}.",
         "locationUnreadable.permissions": "Check its permissions in Finder's Get Info window, or choose another item. If it's in a folder macOS protects, such as Desktop or Documents, also check the access Shortcuts has been given.",

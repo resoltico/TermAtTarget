@@ -46,7 +46,9 @@ commands can still affect the shell's working directory. Ordinary filesystem
 permissions and Shortcuts access controls apply throughout. The access
 denial alert points to the item's permissions in Finder's Get Info and,
 for protected folders, to the access Shortcuts has been given. Foundation
-can also refuse a name or path that exceeds the filesystem's length limit.
+can reach a path-length limit while resolving a path, including during
+symbolic-link expansion. The refusal shows the path supplied to the
+failing filesystem operation.
 
 ## Local state
 

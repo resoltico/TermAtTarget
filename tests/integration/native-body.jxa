@@ -222,6 +222,17 @@ function run(argv) {
     record(lengthReport.heading === "The path is too long" &&
         lengthReport.message.includes(__TermAtTarget.presentPath(overlong)), "followed-overlong-target-is-named", JSON.stringify(lengthReport));
 
+    const throughShortLink = shortLink + "/child";
+    const previous = opened.length;
+    const throughPrefix = __TermAtTarget.execute(throughShortLink, configured);
+    insist(throughPrefix.kind === "refused" && throughPrefix.refusal.kind === "pathTooLong" &&
+        throughPrefix.refusal.params.path === throughShortLink && opened.length === previous,
+        "an overlong symlink prefix target must refuse the short operand before launch");
+    const prefixReport = __TermAtTarget.failureReport("en", throughPrefix.refusal);
+    const expectedMessage = "macOS reached its path-length limit while resolving " + __TermAtTarget.presentPath(throughShortLink) + ".";
+    record(prefixReport.heading === "The path is too long" && prefixReport.message === expectedMessage,
+        "overlong-symlink-prefix-names-the-operand", JSON.stringify(prefixReport));
+
     const unreadableAlias = base + "/unreadable-alias";
     fails(function () { host.files.resolveAlias(unreadableAlias); }, function (error) {
         return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 513;
