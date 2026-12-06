@@ -23,6 +23,14 @@ test("missing targets name the item and give exactly one applicable remedy", () 
 });
 
 
+test("an undeclared missing-target remedy fails visibly", () => {
+    const path = "/link";
+    const native = { operation: "inspect", path, domain: "TestDomain", code: 260, description: "Missing" };
+    const refusal = refuse("linkTargetMissing", { path, native, remedy: "unknown" });
+
+    assert.throws(() => failureReport("en", refusal), { name: "RangeError", message: "Unknown missing target remedy: unknown" });
+});
+
 test("the report view renders Follow with the kind of item being followed", () => {
     const { answer } = reportView("en");
 

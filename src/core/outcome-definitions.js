@@ -48,8 +48,10 @@ const missingTargetRemedy = (fixMessage) => (view, { remedy }) => {
             return view.say("missingTarget.settingsStay", {
                 label: view.settingLabel("link"), option: view.valueLabel("link", LINK.STAY)
             });
-        default:
+        case MISSING_TARGET_REMEDY.NONE:
             return view.say(fixMessage);
+        default:
+            throw new RangeError(`Unknown missing target remedy: ${remedy}`);
     }
 };
 
