@@ -4,14 +4,14 @@
 
 - Apply one 32-hop limit to Finder aliases, symbolic links, mixed chains, and links in path prefixes. Name the selected path when the limit is reached.
 - Refuse folders Ghostty cannot read. Folder and link questions omit unavailable destinations and explain why when one choice remains.
-- Explain macOS access denials, including unreadable Finder aliases, and how to check privacy settings. If the alert cannot open, pass its readable text to Shortcuts.
-- Classified missing-item alerts drop the macOS details retained since 3.0.0. Link alerts identify the missing path encountered during resolution.
-- Show accepted syntax for malformed file URLs and give recovery guidance when an item or destination cannot be found.
+- For access denials, check Finder's Get Info permissions and Shortcuts access to protected folders. If the alert can't open, its text goes to Shortcuts.
+- Missing-item alerts omit macOS details. Alerts for missing link and alias targets identify the problem and suggest one applicable remedy.
+- Report paths that exceed macOS length limits. File URL alerts explain local authorities and accepted path syntax.
 - Isolate displayed names and path components to keep right-to-left text in reading order.
 - Use Settings labels in invalid-value alerts. Rename the alias and link setting and its Follow it option. Existing settings carry over.
-- Distinguish an open helper killed by a signal from a normal exit, and report how long the helper waited when the deadline expires.
+- Launch alerts report the open command's exit status or signal. An unconfirmed launch reports a timeout or loss of status and warns that the window may still appear.
 - Mark checkout and source-archive builds in the artifact header. Release jobs must supply the matching tag as the build identity.
-- Use Node 26.14.0 or newer to build and check the project.
+- Use Node 26.14.0 or newer to build and check the project. The toolchain check verifies the npm version in the contributor install command.
 - Update ESLint to 10.16.0 and move the mutation runner to glob 15.0.0, with refreshed transitive dependencies.
 - Keep generated QA and release outputs out of mutation sandboxes and give the hosted quality job time to finish uploading evidence.
 

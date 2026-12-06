@@ -58,17 +58,22 @@ In: ~/Downloads
             Cancel   Open in Parent   Open Inside
 ```
 
-Path alerts show full paths and give recovery guidance for a missing selection,
-a missing link target, an inaccessible location or a destination that disappears.
+Path alerts show full paths and explain missing selections, missing link or
+alias targets, overlong paths, inaccessible locations and destinations that
+disappear. If macOS denies access, check the item's permissions in Finder's
+Get Info window. For a protected folder such as Desktop or Documents, also
+check the access Shortcuts has been given.
 Finder aliases and symbolic links share a 32-hop limit, including mixed chains
 and loops. Questions and alerts
 isolate names and path components for right-to-left display and escape invisible controls such as line breaks and direction marks using
 forms like `\u{202E}`. Edge spaces remain visible inside quotes, and supported
 emoji and writing-system joiners stay as written.
 
-The action makes one open request for a successful handoff. If the helper's
-deadline passes before the result is known, the alert says how long it waited
-and that the window may still appear. Each terminal app controls its own window and tab behaviour.
+The action makes one open request for a successful handoff. A failed open
+command reports its exit status or the signal that stopped it. If the
+deadline passes before the result is known, the alert says how long the
+action waited and that the window may still appear. Each terminal app
+controls its own window and tab behaviour.
 [Launch and path guarantees](SECURITY.md)
 
 ## Settings
@@ -97,9 +102,11 @@ domain from Terminal.
 ## Path input
 
 The action accepts absolute POSIX paths, local file URLs, and native JXA
-Path, NSString and NSURL values. It decodes file URLs once. It rejects
-relative paths, leading `~`, remote URLs, URL queries or fragments, encoded
-separators, malformed Unicode, and direct `.` or `..` components. Relative
+Path, NSString and NSURL values. Use `file:///path` or
+`file://localhost/path` for text file URLs. The action decodes them once and
+rejects other authorities, queries, fragments and encoded separators. It
+also refuses relative paths, leading `~`, malformed Unicode, and direct `.`
+or `..` components. Relative
 components inside a symbolic-link target follow filesystem semantics.
 
 Shortcuts can supply a link's target, copy an item to a temporary path, or

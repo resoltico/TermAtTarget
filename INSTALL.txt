@@ -46,6 +46,15 @@ Install the Quick Action
    Run from the Shortcuts app without input to check the start prompt.
 
 Grant access to the selected location when macOS or Shortcuts asks.
+If macOS denies access, check the item's permissions in Finder's Get Info
+window. For protected folders such as Desktop or Documents, also check
+the access Shortcuts has been given. If the selected path is too long,
+use shorter names or move the item to a shallower folder.
+
+If the open command fails, the alert reports its exit status or the signal
+that stopped it. Check that the selected terminal app opens on its own.
+If the alert says that the window may still appear, check before running
+Term At Target again.
 
 Settings
 ========

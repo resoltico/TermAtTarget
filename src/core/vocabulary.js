@@ -41,6 +41,7 @@ const SETUP = Object.freeze({ READY: "ready", UNRECOGNISED: "unrecognised", MISS
  * On macOS 27.2.1 (2026-12-06), Ghostty 1.4.0 opened the home folder for
  * --x and -wx destinations, and the correct folder for r-x. Terminal,
  * iTerm2 3.7.9 and kitty 0.51.1 opened the supplied folder in all three modes.
+ * Workaround tracked at https://github.com/resoltico/TermAtTarget/issues/12.
  */
 const TERMINALS = Object.freeze([
     Object.freeze({ id: "terminal", name: "Terminal", readsVariables: false, needsReadableFolder: false }),

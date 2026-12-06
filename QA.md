@@ -14,6 +14,7 @@ Use the [contributor setup](CONTRIBUTING.md#build-from-a-checkout), then run
 | Module graph and bundle | Production reaches every source module via literal local requires. The graph is acyclic and the core imports no runtime adapter. | A core import points at a runtime file, or a source module is absent from the bundle. |
 | Language target | The artifact parses as ES2022 and the built-in checks target macOS 12.3. | Shipped code calls `Array.prototype.toSorted`. |
 | Settings documentation | README and INSTALL.txt use the core catalog's setting and value labels. | A README settings row omits one of its values. |
+| Catalog voice | Both message catalogs use contractions, straight apostrophes and “folder”. | A catalog uses “cannot”, “could not”, “directory” or a curly apostrophe. |
 | Repository consistency | Version, package name, Node and npm pins, language year and repository URL agree where declared. Release notes have a real date. | The Node pin and minimum disagree, or a release date is February 30. |
 | Workflow tooling and actions | Linux portable jobs use a checksum-pinned actionlint. Actions are pinned to full SHAs. | The actionlint download has the wrong digest, or an action uses a version tag. |
 | Release separation | Portable success, native evidence and a read-only Ubuntu rebuild are prerequisites for publication. Both the JXA and manifest must match. Each release job that renders uses the tag as its build identity. The publishing job installs no dependencies. | Native evidence is absent, has a different SHA or digest, reports a cancelled run, or a release job renders without the tag variable. |
@@ -35,8 +36,9 @@ uses the arguments and return shapes recorded by native tests.
 osacompile and uses a separate bundle from `tests/integration/entry.cjs` to
 drive the actual adapters. The test entry checks Foundation input types,
 package metadata, Finder aliases, component-ordered symbolic-link traversal,
-file and folder destinations, and refusal and fault kinds. A missing item and
-an unsearchable parent exercise distinct native error codes. Link fixtures
+file and folder destinations, and refusal and fault kinds. A missing item, an unsearchable parent, and a 256-byte component exercise
+distinct native error codes. The long component must produce the path-length
+refusal before launch. Link fixtures
 exercise the 32-hop boundary for symbolic links, real Finder aliases and mixed
 chains, kernel ELOOP classification, and a real two-alias cycle. The suite
 checks the immediate bookmark target, follows bookmarks after a folder rename
@@ -44,7 +46,8 @@ or symlink replacement, and verifies that staying at a cyclic or unreadable
 alias opens its parent. A folder renamed while its question is open exercises destination
 validation. The suite verifies that
 resolving an alias to an ejected volume leaves the volume detached. It also
-checks helper exit, signal death, deadline and cleanup on real processes, compares name and path
+checks the open command's exit status, signal death, deadline and cleanup on
+real processes, compares name and path
 presentation in Node and osascript against an expected-output corpus, and
 reads saved preferences from later processes. The report records the source revision, working tree cleanliness,
 artifact digest, OS build, architecture, exercised scope and result. The hosted
@@ -99,7 +102,8 @@ QA staging directory named in the diagnostic.
 - In the QA shortcut, measure the native error domain and code after revoking
   privacy access to a protected fixture, then record where macOS restores
   access. The Cocoa 257 and alias bookmark Cocoa 513 cases in the headless
-  suite measure POSIX permissions.
+  suite measure POSIX permissions. The alert points to Finder's Get Info
+  for permissions and to Shortcuts access for protected folders.
 - Open Settings from a run with nothing selected. Check that each change saves immediately, Back leaves the current setting alone, and Done closes the list. Use a test preferences domain for unfamiliar saved values.
 
 ## Verification limits

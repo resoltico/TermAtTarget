@@ -133,7 +133,8 @@ command on the tagged commit.
 The Node pin in `.node-version` also sets the minimum in `engines.node`. The
 npm version, which writes the lockfile, appears in `packageManager` (what CI
 installs) and `engines.npm` (what `engine-strict` holds a local install to).
-The gate asserts each set agrees, but nothing watches for newer releases:
+The gate checks that the npm version in the install command above agrees
+with those declarations. Nothing watches for newer releases:
 Dependabot does not track version files, so bumping is a deliberate manual
 step.
 
