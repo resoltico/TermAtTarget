@@ -68,9 +68,14 @@ test("each declared question fits a Standard Additions dialog with Cancel", () =
 test("a question with an omitted choice explains that absence", () => {
     const path = "/work/$links";
     const omission = { answer: "stay", failure: refuse("terminalReadsVariables", { terminal: "kitty", path }) };
-    const question = { ...linkQuestion(`${path}/project`, "symlink", "kitty", FILES), omission };
-    const prompt = questionText(question, "en");
+    for (const [kind, firstLine] of [
+        ["symlink", /^Follow this symbolic link to open kitty\?/u],
+        ["alias", /^Follow this Finder alias to open kitty\?/u]
+    ]) {
+        const question = { ...linkQuestion(`${path}/project`, kind, "kitty", FILES), omission };
+        const prompt = questionText(question, "en");
 
-    assert.match(prompt, /^Follow this symbolic link to open kitty\?/u);
-    assert.match(prompt, /“Open Where It Is” is unavailable\. kitty reads "\$"/u);
+        assert.match(prompt, firstLine);
+        assert.match(prompt, /“Open Where It Is” is unavailable\. kitty reads "\$"/u);
+    }
 });

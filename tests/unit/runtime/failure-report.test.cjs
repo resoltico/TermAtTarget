@@ -152,7 +152,8 @@ test("a fixed alias uses Settings and an offered link button requires a rerun", 
     assert.doesNotMatch(alias.message, /choose Open Where It Is/iu);
     assert.match(alias.message, /Set “When an alias or link is selected” to Open where it is in Settings/u);
     assert.match(typed(true).message, /Run Term At Target again and choose Open Where It Is/u);
-    assert.doesNotMatch(typed(false).message, /choose Open Where It Is/iu);
+    assert.equal(typed(false).message, "The link at /\u{2068}link\u{2069} points to /\u{2068}x\u{2069}, which can't be found. " +
+        "Select the link’s containing folder or choose an existing target.");
 });
 
 test("missing-file recovery identifies the item and only the link target differs", () => {

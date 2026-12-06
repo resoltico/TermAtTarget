@@ -154,4 +154,5 @@ test("every release job that builds or invokes the render checks needs the tag f
         assert.throws(() => assertReleaseIdentity(fixture(command, tagFromRef.replace("github.ref_name", "github.sha"))), /must set TERM_AT_TARGET_RELEASE_TAG/u);
     }
     assert.doesNotThrow(() => assertReleaseIdentity(fixture("node tools/verify-native.mjs")));
+    assert.doesNotThrow(() => assertReleaseIdentity(fixture("npm run lint:js")));
 });

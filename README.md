@@ -44,10 +44,10 @@ You can also build the script from a development checkout.
 
 The questions show the item's name, the folder it is in and the chosen
 terminal app. Parent locations inside your home folder appear with a
-leading `~`. Return takes the default button and Esc cancels. If only one of
-the destinations the question can check is usable, it explains why the other
-choice is unavailable and still lets you cancel. Follow stays available in a
-link question because the target is checked when you choose it.
+leading `~`. Return takes the default button and Esc cancels. A question with one available
+choice explains why the other choice is unavailable and still lets you cancel.
+Follow stays available in a link question because the target is checked when
+you choose it.
 
 ```
 Where should Ghostty open?

@@ -60,7 +60,7 @@ export function assertPinned(file, text) {
 }
 
 const RELEASE_JOB = /^ {2}(?<name>[\w-]+):\n(?<body>(?:^ {4,}.*(?:\n|$)|^\n)*)/gmu;
-const RENDERS_ARTIFACT = /\b(?:npm run (?:build|lint|quality|test:integration:macos)|node (?:tools\/(?:build|lint)\.mjs|tests\/integration\/macos\.mjs))\b/u;
+const RENDERS_ARTIFACT = /\b(?:npm run (?:build|lint|quality|test:integration:macos)|node (?:tools\/(?:build|lint)\.mjs|tests\/integration\/macos\.mjs))(?=\s|$|[;&|])/u;
 const JOB_ENV = /^ {4}env:\n(?<variables>(?:^ {6}.*(?:\n|$))*)/mu;
 const TAG_FROM_REF = /^ {6}TERM_AT_TARGET_RELEASE_TAG: \$\{\{ github\.ref_name \}\}[^\S\n]*$/mu;
 

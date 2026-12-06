@@ -27,6 +27,10 @@ test("an ordinary name or path is shown as it is", () => {
     assert.equal(presentPath("/~"), "/\u{2068}~\u{2069}");
 });
 
+test("a relative path isolates its first component unless it is the home marker", () => {
+    assert.equal(presentPath("relative/work"), "\u{2068}relative\u{2069}/\u{2068}work\u{2069}");
+});
+
 test("recommended emoji are shown as the one symbol they are", () => {
     const emoji = [
         `Work ${cp(0x1F469)}${ZWJ}${cp(0x1F4BB)}`,
