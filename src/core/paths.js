@@ -36,9 +36,9 @@ function checkPathText(text) {
 const FILE_URL_PREFIX = "file://";
 
 // RFC 8089 uses the RFC 3986 host grammar, without user information or a port.
-const REGISTERED_NAME = /^(?:[a-z0-9._~!$&'()*+,;=-]|%[0-9a-f]{2})*$/iu;
+const REGISTERED_NAME = /^(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$/u;
 const IP_LITERAL = /^\[(?<address>.+)\]$/u;
-const FUTURE_ADDRESS = /^v[0-9a-f]+\.[a-z0-9._~!$&'()*+,;=:-]+$/iu;
+const FUTURE_ADDRESS = /^[Vv][0-9A-Fa-f]+\.[A-Za-z0-9._~!$&'()*+,;=:-]+$/u;
 const HEX_SEGMENT = /^[0-9a-f]{1,4}$/iu;
 const DECIMAL_OCTET = /^(?:0|[1-9][0-9]{0,2})$/u;
 const MAX_OCTET = 255;
