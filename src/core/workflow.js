@@ -77,6 +77,21 @@ function runSelection(text, host) {
     return open(selection, saved, host);
 }
 
+function filesystemRefusal(error) {
+    if (!isFault(error)) {
+        return null;
+    }
+
+    switch (error.kind) {
+        case "permissionDenied":
+            return refuse("locationUnreadable", { path: error.params.path });
+        case "pathInvalidName":
+            return refuse("pathTooLong", { path: error.params.path });
+        default:
+            return null;
+    }
+}
+
 function execute(input, host) {
     try {
         return runSelection(input, host);
@@ -85,17 +100,10 @@ function execute(input, host) {
             return { kind: "cancelled" };
         }
 
-        if (isFault(error)) {
-            if (error.kind === "permissionDenied") {
-                return { kind: "refused", refusal: refuse("locationUnreadable", { path: error.params.path }) };
-            }
-            if (error.kind === "pathInvalidName") {
-                return { kind: "refused", refusal: refuse("pathTooLong", { path: error.params.path }) };
-            }
-        }
+        const refusal = isRefusal(error) ? error : filesystemRefusal(error);
 
-        if (isRefusal(error)) {
-            return { kind: "refused", refusal: error };
+        if (refusal !== null) {
+            return { kind: "refused", refusal };
         }
 
         throw error;

@@ -149,6 +149,13 @@ test("classified filesystem denials and path length failures become refusals wit
     }
 });
 
+test("an unexpected error resembling a path fault keeps its identity", () => {
+    const error = Object.assign(new Error("Unexpected"), { kind: "pathInvalidName", params: { path: NO_TARGET } });
+    const io = missingSelectionIO(error);
+
+    assert.throws(() => execute(NO_TARGET, hostFor(io)), (caught) => caught === error);
+});
+
 test("a native link limit names the selected path even when validating a different folder", () => {
     const details = fault("symlinkLoop", { ...native("/work"), code: 256 });
     const direct = missingSelectionIO(details);
