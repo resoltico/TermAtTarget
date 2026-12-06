@@ -95,7 +95,7 @@ test("a remote host, a query or a fragment is refused", () => {
 });
 
 test("a URL that is not of the file:// form is refused", () => {
-    for (const value of ["file:/work", "file:work", "file://", "file://localhost", "https://example.com/x"]) {
+    for (const value of ["file:/work", "file:work", "file://", "file://localhost", "file://remote", "https://example.com/x"]) {
         assert.throws(() => decodeFileURL(value), { kind: "pathBadEncoding", params: {} }, value);
     }
 });

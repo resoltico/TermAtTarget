@@ -177,3 +177,11 @@ test("signal reports identify the signal number", () => {
     const report = failureReport(refuse("launchFailed", { terminal: "terminal", path: "/work", termination: "signal", code: 11 }));
     assert.match(report.message, /open stopped with signal 11\./u);
 });
+
+test("an inaccessible location suggests checking privacy access", () => {
+    assert.deepEqual(failureReport(refuse("locationUnreadable", { path: "/work" })), {
+        heading: "Term At Target can't read this location",
+        message: "macOS denied access to /\u{2068}work\u{2069}. " +
+            "Check that Term At Target is allowed to read it in System Settings › Privacy & Security, or choose another item."
+    });
+});

@@ -35,7 +35,9 @@ function launchPending(view, { terminal, path, seconds, cause, stopped, pid, cle
         say("launchUnconfirmed.cleanup", { detail: externalDetail(failure) }))].join(" ");
 }
 
-const message = (id, values = () => ({})) => (view, params) => view.say(id, values(params, view));
+const message = (id, values) => values === undefined
+    ? (view) => view.say(id)
+    : (view, params) => view.say(id, values(params, view));
 const changeSettings = message("settings.changeHint");
 const stayRemedy = (view, params) => params.stayOffered
     ? view.say("rerunWithLinkLocation", { action: view.answer(LINK.STAY) })

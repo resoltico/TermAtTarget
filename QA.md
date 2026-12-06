@@ -37,7 +37,9 @@ drive the actual adapters. The test entry checks Foundation input types,
 package metadata, Finder aliases, component-ordered symbolic-link traversal,
 file and folder destinations, and refusal and fault kinds. A missing item and
 an unsearchable parent exercise distinct native error codes. Link fixtures
-exercise the 32-hop boundary and kernel ELOOP classification. A folder renamed
+exercise the 32-hop boundary and kernel ELOOP classification. The alias-cycle
+case uses native alias classification and controlled hops because Foundation on
+macOS 27.2.1 reports Cocoa 260 before returning either hop of a real cycle. A folder renamed
 while its question is open exercises destination validation. The suite verifies that
 resolving an alias to an ejected volume leaves the volume detached. It also
 checks helper exit, signal death, deadline and cleanup on real processes, compares name and path

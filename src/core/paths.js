@@ -33,19 +33,31 @@ function checkPathText(text) {
     return text;
 }
 
-function fileURLPath(text) {
-    const match = /^file:\/\/(?<host>[^/?#]*)(?<path>\/[^?#]*)?(?<suffix>[?#][\s\S]*)?$/iu.exec(text);
-    if (!match) {
+const FILE_URL_PREFIX = "file://";
+
+function fileURLLocation(text) {
+    if (text.slice(0, FILE_URL_PREFIX.length).toLowerCase() !== FILE_URL_PREFIX) {
         throw refuse("pathBadEncoding");
     }
-    const { host, path, suffix } = match.groups;
-    if (suffix !== undefined || (host !== "" && host.toLowerCase() !== "localhost")) {
+    const location = text.slice(FILE_URL_PREFIX.length);
+    if (location.includes("?") || location.includes("#")) {
         throw refuse("pathNotLocalURL");
     }
-    if (path === undefined) {
+    return location;
+}
+
+function fileURLPath(text) {
+    const location = fileURLLocation(text);
+    const separator = location.indexOf("/");
+    if (separator === -1) {
         throw refuse("pathBadEncoding");
     }
-    return path;
+    const host = location.slice(0, separator);
+    if (host !== "" && host.toLowerCase() !== "localhost") {
+        throw refuse("pathNotLocalURL");
+    }
+
+    return location.slice(separator);
 }
 
 function decodeFileURL(text) {
