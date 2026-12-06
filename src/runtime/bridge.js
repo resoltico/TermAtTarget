@@ -48,6 +48,15 @@ function nativeFailure(bridge, operation, path, error) {
 
 const FILE_READ_NOT_FOUND = 260;
 const FILE_READ_NO_PERMISSION = 257;
+const FILE_READ_UNKNOWN = 256;
+const POSIX_ELOOP = 62;
+
+function hasUnderlyingLoop(bridge, error) {
+    const underlying = error.userInfo.objectForKey(bridge.ns.NSUnderlyingErrorKey);
+
+    return !isNil(underlying) && bridge.objc.unwrap(underlying.domain) === "NSPOSIXErrorDomain" &&
+        Number(underlying.code) === POSIX_ELOOP;
+}
 
 function isCocoaError({ params }, code) {
     return params.domain === "NSCocoaErrorDomain" && params.code === code;
@@ -59,6 +68,11 @@ function filesystemFailure(bridge, operation, path, error) {
 
     if (isCocoaError(failure, FILE_READ_NOT_FOUND)) {
         return fault("fileMissing", failure.params);
+    }
+    // macOS 27.2.1, 2026-12-06: a component path past MAXSYMLINKS returns
+    // Cocoa 256 with POSIX ELOOP underneath. Cocoa 256 alone is generic.
+    if (isCocoaError(failure, FILE_READ_UNKNOWN) && hasUnderlyingLoop(bridge, error)) {
+        return fault("symlinkLoop", failure.params);
     }
     // macOS 27.2.1, 2026-12-06: attributes below an unsearchable folder return Cocoa 257.
     return isCocoaError(failure, FILE_READ_NO_PERMISSION) ? fault("permissionDenied", failure.params) : failure;

@@ -3,7 +3,7 @@
 const { selectedPath } = require("./paths.js");
 const { isCancellation, isFault, isRefusal, refuse, withMissingFile } = require("./outcomes.js");
 const { askAnswer, startQuestion } = require("./questions.js");
-const { validateDirectory } = require("./resolve.js");
+const { validateDirectory, withLinkLimit } = require("./resolve.js");
 const { destination } = require("./plan.js");
 const { START, SETUP, terminalApp } = require("./vocabulary.js");
 const { KEYS, knownSetting, settingsFrom } = require("./settings.js");
@@ -56,7 +56,10 @@ function open(selection, saved, host) {
     const request = { ask: host.ask, chooseFolder: () => host.chooseFolder(terminal.name) };
     const path = destination(selection, settings, host.files, request);
 
-    withMissingFile(() => validateDirectory(path, host.files, terminal), (native) => refuse("destinationMissing", { path, native }));
+    const subject = selection?.path ?? path;
+
+    withLinkLimit(subject, () => withMissingFile(() => validateDirectory(path, host.files, terminal, subject),
+        (native) => refuse("destinationMissing", { path, native })));
     const openRequest = { terminal: terminal.id, path };
     host.terminals.launch(openRequest);
     return { kind: "opened", ...openRequest };

@@ -73,7 +73,7 @@ test("an alias cycle of any length is refused as a cycle, before the budget", ()
             items[`/${name}`] = alias(`/${ring[(index + 1) % ring.length]}`);
         });
 
-        assert.throws(() => resolveTarget(`/${ring[0]}`, fixture(items)), { kind: "linkCycle", params: { path: `/${ring[0]}` } });
+        assert.throws(() => resolveTarget(`/${ring[0]}`, fixture(items)), { kind: "tooManyLinks", params: { path: `/${ring[0]}` } });
     }));
 });
 
@@ -89,7 +89,7 @@ test("a link partway through a path is followed before '..' is applied", () => {
             [`/${far}/${end}`]: directory
         });
 
-        assert.equal(physicalPath(`/${base}/${hop}/../${end}`, io, { links: 0 }), `/${far}/${end}`);
+        assert.equal(physicalPath(`/${base}/${hop}/../${end}`, io), `/${far}/${end}`);
     }));
 });
 

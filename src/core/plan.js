@@ -1,7 +1,7 @@
 "use strict";
 
 const { absolutePath, parentPath } = require("./paths.js");
-const { physicalPath, resolveTarget, folderConstraint } = require("./resolve.js");
+const { physicalPath, resolveTarget, folderConstraint, withLinkLimit } = require("./resolve.js");
 const { askAnswer, folderQuestion, linkQuestion } = require("./questions.js");
 const { refuse, fault, isFault, withMissingFile } = require("./outcomes.js");
 const { FOLDER, LINK, terminalApp } = require("./vocabulary.js");
@@ -64,7 +64,7 @@ function assertSlashFits(selection, facts) {
  * it, so a link whose target is gone still opens its own folder.
  */
 function slashedTarget(selection, files) {
-    const path = physicalPath(selection.path, files, { links: 0 });
+    const path = physicalPath(selection.path, files);
     const facts = files.inspect(path);
 
     if (facts.kind !== "directory") {
@@ -143,7 +143,7 @@ function destination(selection, settings, files, request) {
     }
 
     const opening = { ask: request.ask, terminal: terminalApp(settings.terminal) };
-    const item = standIn(selection, settings.link, files, opening);
+    const item = withLinkLimit(selection.path, () => standIn(selection, settings.link, files, opening));
 
     return itemDestination(item, selection, settings.folder, { files, opening });
 }

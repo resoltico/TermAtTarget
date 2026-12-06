@@ -133,3 +133,21 @@ test("a classified filesystem permission denial becomes a location refusal witho
     assertRefused(execute(NO_TARGET, hostFor(io)), "locationUnreadable", { path: NO_TARGET });
     assert.equal(calls(io).includes("launch"), false);
 });
+
+test("a native link limit names the selected path even when validating a different folder", () => {
+    const details = fault("symlinkLoop", { ...native("/work"), code: 256 });
+    const direct = missingSelectionIO(details);
+    const file = "/work/file";
+    const fromParent = fixture({ [file]: { kind: "file" } }, {
+        inspect(path) {
+            if (path === file) {
+                return { kind: "file" };
+            }
+            throw details;
+        }
+    });
+
+    assertRefused(execute(NO_TARGET, hostFor(direct)), "tooManyLinks", { path: NO_TARGET });
+    assertRefused(execute(file, hostFor(fromParent)), "tooManyLinks", { path: file });
+    assert.equal(calls(fromParent).includes("launch"), false);
+});

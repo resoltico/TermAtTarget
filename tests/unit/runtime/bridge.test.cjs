@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { isNil, fileManager, nativeFailure, perform } = require("../../../src/runtime/bridge.js");
+const { isNil, fileManager, nativeFailure, filesystemFailure, perform } = require("../../../src/runtime/bridge.js");
 const { fakeFoundation, box, nil, nativeError } = require("./fake-foundation.cjs");
 
 test("null, undefined and a bridged nil are all nil", () => {
@@ -65,4 +65,22 @@ test("a zero-argument method is performed by reading it", () => {
 
     assert.equal(perform(target, "waitUntilExit"), "result");
     assert.deepEqual(performed, ["waitUntilExit"]);
+});
+
+test("only Cocoa 256 with underlying POSIX ELOOP reaches the link-limit path", () => {
+    const { bridge } = fakeFoundation();
+    bridge.ns.NSUnderlyingErrorKey = "underlying";
+    for (const [outer, underlying, kind] of [
+        ["256", nil, "native"],
+        ["256", nativeError("Loop", "62"), "native"],
+        ["256", { ...nativeError("Other", "63"), domain: box("NSPOSIXErrorDomain") }, "native"],
+        ["256", { ...nativeError("Loop", "62"), domain: box("NSPOSIXErrorDomain") }, "symlinkLoop"],
+        ["257", { ...nativeError("Loop", "62"), domain: box("NSPOSIXErrorDomain") }, "permissionDenied"]
+    ]) {
+        const error = {
+            ...nativeError("File error", outer),
+            userInfo: { objectForKey: (key) => key === "underlying" ? underlying : nil }
+        };
+        assert.equal(filesystemFailure(bridge, "inspect", "/item", error).kind, kind);
+    }
 });

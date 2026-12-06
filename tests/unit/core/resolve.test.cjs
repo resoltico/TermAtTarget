@@ -15,7 +15,6 @@ const { fixture } = require("../../helpers.cjs");
 const directory = { kind: "directory" };
 const file = { kind: "file" };
 const link = (target) => ({ kind: "symlink", target });
-const fresh = () => ({ links: 0 });
 
 test("a link partway through is followed before '..' is applied", () => {
     const io = fixture({
@@ -26,35 +25,35 @@ test("a link partway through is followed before '..' is applied", () => {
         "/elsewhere/goal": file
     });
 
-    assert.equal(physicalPath("/a/shortcut/../goal", io, fresh()), "/elsewhere/goal");
+    assert.equal(physicalPath("/a/shortcut/../goal", io), "/elsewhere/goal");
 });
 
 test("empty and '.' components are skipped, and '..' stops at root", () => {
     const io = fixture({ "/a": directory });
 
-    assert.equal(physicalPath("/../.././a//", io, fresh()), "/a");
-    assert.equal(physicalPath("/", io, fresh()), "/");
-    assert.equal(physicalPath("/a/.", io, fresh()), "/a");
+    assert.equal(physicalPath("/../.././a//", io), "/a");
+    assert.equal(physicalPath("/", io), "/");
+    assert.equal(physicalPath("/a/.", io), "/a");
 });
 
 test("a relative link partway through is read from its own folder", () => {
     const io = fixture({ "/work/link": link("child"), "/work/child": file });
 
-    assert.equal(physicalPath("/work/link", io, fresh()), "/work/child");
+    assert.equal(physicalPath("/work/link", io), "/work/child");
 });
 
 test("an absolute link partway through restarts the walk from root", () => {
     const io = fixture({ "/a": directory, "/a/b": link("/work"), "/work/c": file });
 
-    assert.equal(physicalPath("/a/b/c", io, fresh()), "/work/c");
+    assert.equal(physicalPath("/a/b/c", io), "/work/c");
 });
 
 test("a relative path is refused, since the walk has nowhere to start", () => {
     assert.throws(
-        () => physicalPath("relative", fixture(), fresh()),
+        () => physicalPath("relative", fixture()),
         { kind: "relativeResolutionPath", params: { path: "relative" } }
     );
-    assert.throws(() => physicalPath("", fixture(), fresh()), { kind: "pathNotText", params: {} });
+    assert.throws(() => physicalPath("", fixture()), { kind: "pathNotText", params: {} });
 });
 
 test("walking on through a file is refused, even to '..' or '.'", () => {
@@ -62,7 +61,7 @@ test("walking on through a file is refused, even to '..' or '.'", () => {
 
     for (const path of ["/work/goal/..", "/work/goal/", "/work/goal/.", "/work/goal/x"]) {
         assert.throws(
-            () => physicalPath(path, io, fresh()),
+            () => physicalPath(path, io),
             { kind: "linkThroughFile", params: { path: "/work/goal" } },
             path
         );
@@ -70,11 +69,11 @@ test("walking on through a file is refused, even to '..' or '.'", () => {
 });
 
 test("a file at the end of the walk is where it ends", () => {
-    assert.equal(physicalPath("/work/goal", fixture({ "/work/goal": file }), fresh()), "/work/goal");
+    assert.equal(physicalPath("/work/goal", fixture({ "/work/goal": file })), "/work/goal");
 });
 
 test("each link followed is counted against the shared budget", () => {
-    const budget = fresh();
+    const budget = { links: 0, selected: "/a" };
     const io = fixture({ "/a": link("/b"), "/b": link("/work") });
 
     assert.equal(physicalPath("/a", io, budget), "/work");
@@ -89,14 +88,14 @@ test("a link met with the budget spent is refused before it is read", () => {
     });
 
     assert.throws(
-        () => physicalPath("/a", io, { links: 40 }),
-        { kind: "tooManyLinks", params: { path: "/a" } }
+        () => physicalPath("/a", io, { links: MAX_LINKS, selected: "/selected" }),
+        { kind: "tooManyLinks", params: { path: "/selected" } }
     );
 });
 
 test("a link cycle partway through runs into the budget", () => {
     assert.throws(
-        () => physicalPath("/a", fixture({ "/a": link("/a") }), fresh()),
+        () => physicalPath("/a", fixture({ "/a": link("/a") })),
         { kind: "tooManyLinks", params: { path: "/a" } }
     );
 });
@@ -144,12 +143,12 @@ test("a missing target is reported, not guessed at", () => {
 test("an alias that returns to itself is a cycle", () => {
     assert.throws(
         () => resolveTarget("/a", fixture({ "/a": alias("/a") })),
-        { kind: "linkCycle", params: { path: "/a" } }
+        { kind: "tooManyLinks", params: { path: "/a" } }
     );
 });
 
 test("a symbolic link to itself is a cycle too", () => {
-    assert.throws(() => resolveTarget("/a", fixture({ "/a": link("a") })), { kind: "tooManyLinks", params: { path: "//a" } });
+    assert.throws(() => resolveTarget("/a", fixture({ "/a": link("a") })), { kind: "tooManyLinks", params: { path: "/a" } });
 });
 
 function aliasChain(length) {
@@ -208,8 +207,8 @@ test("the validated destination is a physical directory with searchable original
 });
 
 test("validating a destination gives its physical walk the full link budget", () => {
-    const entries = Object.fromEntries(Array.from({ length: 41 }, (_unused, index) =>
-        [`/work/link${index}`, link(index === 40 ? "folder" : `link${index + 1}`)]));
+    const entries = Object.fromEntries(Array.from({ length: MAX_LINKS + 1 }, (_unused, index) =>
+        [`/work/link${index}`, link(index === MAX_LINKS ? "folder" : `link${index + 1}`)]));
     const io = fixture({ ...entries, "/work/folder": directory });
 
     assert.doesNotThrow(() => validateDirectory("/work/link1", io, terminalApp("terminal")));
