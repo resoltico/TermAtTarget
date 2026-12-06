@@ -110,3 +110,32 @@ test("a successful exit lets the in-flight alert check return evidence", async (
 
     assert.deepEqual(await result, { status: 0, alert: "expected message" });
 });
+
+async function multipleSelectionAlerts(artifact) {
+    const { runInNewContext } = require("node:vm");
+    const { jxaWorld } = require("../unit/runtime/fake-jxa.cjs");
+    const { globals } = jxaWorld();
+    const alerts = [];
+    globals.Application.currentApplication = () => ({
+        displayAlert: (heading, { message }) => alerts.push([heading, message])
+    });
+    const source = await readFile(artifact, "utf8");
+    const { run } = runInNewContext(`${source}\n({ run });`, globals);
+
+    run(["/first", "/second"]);
+    return alerts;
+}
+
+test("the staged Shortcuts artifact shows the request-specific multiple-selection refusal", () => inStage(async (directory) => {
+    const { renderRelease } = await import("../../tools/bundle.mjs");
+    const { withRefusalTitle } = await import("../../tests/integration/shortcuts/harness.mjs");
+    const artifact = path.join(directory, "artifact.jxa");
+    const production = await renderRelease();
+
+    await writeFile(artifact, production);
+    await withRefusalTitle(artifact, "request-id", async (expected) => {
+        assert.deepEqual(await multipleSelectionAlerts(artifact), [[expected.title, expected.message]]);
+        assert.equal(expected.title, "Select one item at a time (QA request-id)");
+    });
+    assert.equal(await readFile(artifact, "utf8"), production);
+}));
