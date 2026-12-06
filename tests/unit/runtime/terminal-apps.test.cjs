@@ -20,7 +20,7 @@ function launcher(options, id = "terminal") {
 }
 
 function pending(overrides) {
-    return { kind: "launchUnconfirmed", params: { terminal: "terminal", path: "/work", cause: null, stopped: false, pid: 4242, cleanup: [], ...overrides } };
+    return { kind: "launchUnconfirmed", params: { terminal: "terminal", path: "/work", seconds: 10, cause: null, stopped: false, pid: 4242, cleanup: [], ...overrides } };
 }
 
 test("open is given the app's bundle identifier and the directory, never a shell command", () => {
@@ -59,7 +59,7 @@ test("a launch that fails says so with macOS's reason", () => {
 test("an unsuccessful exit reports the status, and what to check", () => {
     const { launch } = launcher({ status: 1 });
 
-    assert.throws(() => launch("/work"), { kind: "launchFailed", params: { terminal: "terminal", path: "/work", status: 1 } });
+    assert.throws(() => launch("/work"), { kind: "launchFailed", params: { terminal: "terminal", path: "/work", termination: "exit", code: 1 } });
 });
 
 test("a request still pending at the deadline is reported as possibly sent, and not retried", () => {
@@ -96,9 +96,9 @@ test("a failure while stopping it is said after what matters, not instead of it"
 test("each app is named as itself in what is said", () => {
     const { launch } = launcher({ status: 1 }, "ghostty");
 
-    assert.throws(() => launch("/work"), { kind: "launchFailed", params: { terminal: "ghostty", path: "/work", status: 1 } });
+    assert.throws(() => launch("/work"), { kind: "launchFailed", params: { terminal: "ghostty", path: "/work", termination: "exit", code: 1 } });
     assert.throws(() => launcher({ start: false }, "ghostty").launch("/work"), { kind: "native", params: { operation: "launch", path: "/work", domain: "TestDomain", code: 1, description: "native-error" } });
-    assert.throws(() => launcher({ runsFor: Infinity }, "ghostty").launch("/work"), { kind: "launchUnconfirmed", params: { terminal: "ghostty", path: "/work", cause: null, stopped: true, pid: 4242, cleanup: [] } });
+    assert.throws(() => launcher({ runsFor: Infinity }, "ghostty").launch("/work"), { kind: "launchUnconfirmed", params: { terminal: "ghostty", path: "/work", seconds: 10, cause: null, stopped: true, pid: 4242, cleanup: [] } });
 });
 
 /*
@@ -135,4 +135,11 @@ test("one it does not know is not, whatever else is installed", () => {
 
     assert.equal(apps.isInstalled("terminal"), false);
     assert.deepEqual(asked, ["com.apple.Terminal"]);
+});
+
+test("an uncaught signal reaches the launch failure with its own termination variant", () => {
+    const { launch } = launcher({ terminationReason: "2", status: 11 });
+    assert.throws(() => launch("/work"), {
+        kind: "launchFailed", params: { terminal: "terminal", path: "/work", termination: "signal", code: 11 }
+    });
 });

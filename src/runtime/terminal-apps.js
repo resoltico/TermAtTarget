@@ -3,7 +3,7 @@
 const { refuse, NATIVE_OPERATIONS } = require("../core/outcomes.js");
 const { isNil } = require("./bridge.js");
 const { OPEN, TERMINAL_BUNDLES } = require("./executables.js");
-const { supervise } = require("./supervise.js");
+const { supervise, DEADLINE_SECONDS } = require("./supervise.js");
 
 /*
  * The terminal apps: whether one is installed, and opening one at a directory
@@ -32,6 +32,10 @@ function isInstalled(bridge, id) {
     return !isNil(url);
 }
 
+// NSTask's uncaught-signal reason. macOS 27.2.1 (2026-12-06) returned
+// reason 2 and the signal number as the status for a self-signalling helper.
+const UNCAUGHT_SIGNAL = 2;
+
 function launch(bridge, files, { terminal, path }) {
     const ran = supervise(bridge, files, {
         executable: OPEN,
@@ -42,12 +46,13 @@ function launch(bridge, files, { terminal, path }) {
 
     if (!ran.finished) {
         throw refuse("launchUnconfirmed", {
-            terminal, path, cause: ran.lost, stopped: ran.stopped, pid: ran.pid, cleanup: ran.cleanup
+            terminal, path, seconds: DEADLINE_SECONDS, cause: ran.lost, stopped: ran.stopped, pid: ran.pid, cleanup: ran.cleanup
         });
     }
 
-    if (ran.status !== 0) {
-        throw refuse("launchFailed", { terminal, path, status: ran.status });
+    const signal = ran.terminationReason === UNCAUGHT_SIGNAL;
+    if (signal || ran.status !== 0) {
+        throw refuse("launchFailed", { terminal, path, termination: signal ? "signal" : "exit", code: ran.status });
     }
 }
 

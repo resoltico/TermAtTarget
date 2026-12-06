@@ -20,9 +20,9 @@ function aliveNow(pid, execFileSync) {
     }
 }
 
-function assertFinished(result, name, status) {
-    if (result[name].finished !== true || result[name].status !== status || result[name].seconds > QUICK_SECONDS) {
-        throw new Error(`Supervisor ${name}: expected exit ${status} at once, got ${JSON.stringify(result[name])}`);
+function assertFinished(result, name, status, reason = 1) {
+    if (result[name].finished !== true || result[name].status !== status || result[name].terminationReason !== reason || result[name].seconds > QUICK_SECONDS) {
+        throw new Error(`Supervisor ${name}: expected termination reason ${reason} and status ${status} at once, got ${JSON.stringify(result[name])}`);
     }
 }
 
@@ -62,11 +62,12 @@ export function checkSupervisor(invoke, execFileSync) {
     assertFinished(result, "quiet", 0);
     assertFinished(result, "failing", 3);
     assertFinished(result, "lingering", 1);
+    assertFinished(result, "signalled", 11, 2);
     assertStopped(result, "flood", execFileSync, DEADLINE_SECONDS + STOP_GRACE_SECONDS + 1);
     assertReportedRunning(result.stubborn, execFileSync);
 
     assertRefused(result);
-    console.log("PASS: supervisor — success and failure at once, a helper whose child keeps its stderr at once, " +
+    console.log("PASS: supervisor — success, failure and signal death at once, a helper whose child keeps its stderr at once, " +
         `an endless helper stopped at ${result.flood.seconds.toFixed(1)} s, one ignoring SIGTERM reported with its pid ` +
         `at ${result.stubborn.seconds.toFixed(1)} s, and a file that cannot run.`);
 

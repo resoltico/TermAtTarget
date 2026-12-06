@@ -20,6 +20,7 @@ function superviseMode(bridge, files, base) {
     return {
         quiet: ran("exit 0"),
         failing: ran("printf oops >&2; exit 3"),
+        signalled: ran("kill -SEGV $$"),
         lingering: ran("(sleep 20 >&2 &); exit 1"),
         flood: ran("exec /usr/bin/yes >&2"),
         stubborn: ran("trap '' TERM; while :; do sleep 1; done"),

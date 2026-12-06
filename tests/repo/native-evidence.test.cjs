@@ -10,9 +10,10 @@ const { tmpdir } = require("node:os");
 const verifier = path.resolve(__dirname, "../../tools/verify-native.mjs");
 const commit = "05c5604e28447f43e1613d5d66ab6f65c262c20c";
 const supervisor = {
-    quiet: { finished: true, status: 0 },
-    failing: { finished: true, status: 3 },
-    lingering: { finished: true, status: 1 },
+    quiet: { finished: true, status: 0, terminationReason: 1 },
+    failing: { finished: true, status: 3, terminationReason: 1 },
+    signalled: { finished: true, status: 11, terminationReason: 2 },
+    lingering: { finished: true, status: 1, terminationReason: 1 },
     flood: { finished: false, stopped: true },
     stubborn: { finished: false, stopped: false },
     unstartable: "native"
@@ -70,8 +71,10 @@ async function rejectsChanges(temp, run) {
         { presentation: { ...presentation, expectedSamples: 0 } },
         { presentation: { ...presentation, paritySamples: "29" } },
         { supervisor: undefined },
+        { supervisor: { ...supervisor, signalled: undefined } },
+        { supervisor: { ...supervisor, signalled: { ...supervisor.signalled, terminationReason: 1 } } },
         { supervisor: { ...supervisor, quiet: { finished: false, status: 0 } } },
-        { supervisor: { ...supervisor, quiet: { finished: true, status: 1 } } },
+        { supervisor: { ...supervisor, quiet: { finished: true, status: 1, terminationReason: 1 } } },
         { supervisor: { ...supervisor, flood: undefined } },
         { supervisor: { ...supervisor, flood: { finished: false, stopped: false } } },
         { supervisor: { ...supervisor, stubborn: undefined } },

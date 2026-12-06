@@ -78,15 +78,17 @@ test("native faults keep their specific operation and present path text safely",
 });
 
 test("a pending launch reports deadline, lost observation, and cleanup separately", () => {
-    const params = { terminal: "iterm2", path: "/work", cause: null, stopped: true, pid: 12, cleanup: [] };
+    const params = { terminal: "iterm2", path: "/work", seconds: 10, cause: null, stopped: true, pid: 12, cleanup: [] };
     const message = (changes) => failureReport(refuse("launchUnconfirmed", { ...params, ...changes })).message;
-    const start = "iTerm2 was asked to open /\u{2068}work\u{2069}. The window may still appear. Term At Target made one attempt.";
-    const deadline = "The request was still pending at the deadline.";
+    const start = "iTerm2 was asked to open /\u{2068}work\u{2069}";
+    const deadline = "but hadn't confirmed after 10 seconds.";
+    const warning = "The window may still appear. Check before running Term At Target again.";
 
-    assert.equal(message({}), `${start} ${deadline}`);
-    assert.equal(message({ stopped: false }), `${start} ${deadline} open (process 12) was told to stop, but may still be running.`);
+    assert.equal(message({}), `${start} ${deadline} ${warning}`);
+    assert.equal(message({ stopped: false }), `${start} ${deadline} ${warning} open (process 12) was told to stop, but may still be running.`);
     assert.equal(message({ stopped: false, pid: null, cause: { failure: new Error("Lost.") }, cleanup: [new Error("Gone.")] }),
-        `${start} The status of open could not be read. \u{2068}Lost.\u{2069} open was told to stop, but may still be running. Stopping open also failed. \u{2068}Gone.\u{2069}`);
+        `${start}. ${warning} The status of open could not be read. \u{2068}Lost.\u{2069} open was told to stop, but may still be running. ` +
+        "Stopping open also failed. \u{2068}Gone.\u{2069}");
 });
 
 function checkDeclarations(view, sample, variants) {
@@ -128,10 +130,10 @@ test("every declared outcome names real catalog messages and the catalog has no 
     };
     const sample = {
         ...DETAILS, native: DETAILS, domain: "test", terminal: "terminal", setting: "folder", saved: "bad",
-        status: 1, question: "start", stayOffered: true, cause: null, stopped: true, pid: null, cleanup: []
+        termination: "exit", seconds: 10, question: "start", stayOffered: true, cause: null, stopped: true, pid: null, cleanup: []
     };
     const variants = [
-        sample, { ...sample, native: { ...DETAILS, path: "/target" } },
+        sample, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
         { ...sample, stopped: false, pid: 12 }, { ...sample, stopped: false, cause: { failure: "Lost" }, cleanup: ["Failed"] },
         ...Object.values(NATIVE_OPERATIONS).map((operation) => ({ ...sample, operation, description: null }))
     ];
@@ -169,4 +171,9 @@ test("missing-file recovery identifies the item and only the link target differs
         assert.doesNotMatch(report.message, /Details from macOS|Folder missing/u);
         assert.equal(report.message.includes("/\u{2068}target\u{2069}"), kind === "linkTargetMissing");
     }
+});
+
+test("signal reports identify the signal number", () => {
+    const report = failureReport(refuse("launchFailed", { terminal: "terminal", path: "/work", termination: "signal", code: 11 }));
+    assert.match(report.message, /open stopped with signal 11\./u);
 });

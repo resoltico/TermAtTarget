@@ -13,11 +13,14 @@ if (!/^[\da-f]{40}$/u.test(commit) || report.source?.commit !== commit ||
     throw new Error("Native evidence must qualify this commit and these artifact bytes from a clean checkout.");
 }
 
-const EXIT_STATUS = { quiet: 0, failing: 3, lingering: 1 };
+const FINISHED = {
+    quiet: { status: 0, reason: 1 }, failing: { status: 3, reason: 1 },
+    lingering: { status: 1, reason: 1 }, signalled: { status: 11, reason: 2 }
+};
 
 function verifiedSupervisor(supervisor) {
-    return Object.entries(EXIT_STATUS).every(([name, status]) =>
-        supervisor?.[name]?.finished === true && supervisor[name].status === status) &&
+    return Object.entries(FINISHED).every(([name, { status, reason }]) =>
+        supervisor?.[name]?.finished === true && supervisor[name].status === status && supervisor[name].terminationReason === reason) &&
         supervisor.flood?.finished === false && supervisor.flood.stopped === true &&
         supervisor.stubborn?.finished === false && supervisor.stubborn.stopped === false &&
         supervisor.unstartable === "native";

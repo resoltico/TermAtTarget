@@ -16,13 +16,17 @@ function nativeBody(view, { operation, path, domain, code, description }) {
     return `${message}\n\n${detail}`;
 }
 
-function launchPending(view, { terminal, path, cause, stopped, pid, cleanup }) {
+function launchPending(view, { terminal, path, seconds, cause, stopped, pid, cleanup }) {
     const { say, externalDetail } = view;
-    const detail = cause === null
-        ? say("launchUnconfirmed.deadline")
-        : say("launchUnconfirmed.lost", { cause: externalDetail(cause.failure) });
-    const sentences = [say("launchUnconfirmed.message", showLocation({ terminal, path }, view)), detail];
+    const location = showLocation({ terminal, path }, view);
+    const opening = cause === null
+        ? say("launchUnconfirmed.deadline", { ...location, seconds })
+        : say("launchUnconfirmed.message", location);
+    const sentences = [opening, say("launchUnconfirmed.warning")];
 
+    if (cause !== null) {
+        sentences.push(say("launchUnconfirmed.lost", { cause: externalDetail(cause.failure) }));
+    }
     if (!stopped) {
         sentences.push(pid === null ? say("launchUnconfirmed.unstopped") : say("launchUnconfirmed.pid", { pid }));
     }
@@ -89,10 +93,10 @@ const OUTCOMES = Object.freeze({
     aliasTargetNotLocal: pathRefusal("aliasTargetNotLocal"),
     destinationGone: pathRefusal("destinationGone"),
     destinationNotEnterable: pathRefusal("destinationNotEnterable"),
-    launchUnconfirmed: refusal(["terminal", "path", "cause", "stopped", "pid", "cleanup"],
+    launchUnconfirmed: refusal(["terminal", "path", "seconds", "cause", "stopped", "pid", "cleanup"],
         message("launchUnconfirmed.summary"), launchPending),
-    launchFailed: refusal(["terminal", "path", "status"], message("launchFailed.summary", showTerminal),
-        message("launchFailed.message", (params, view) => ({ ...showLocation(params, view), status: params.status }))),
+    launchFailed: refusal(["terminal", "path", "termination", "code"], message("launchFailed.summary", showTerminal),
+        (view, params) => view.say(`launchFailed.${params.termination}`, { ...showLocation(params, view), code: params.code })),
     invalidAnswer: fault(["question"], message("invalidAnswer.message")),
     tooManyAnswers: fault(["question"], message("tooManyAnswers.message")),
     duplicateLabels: fault([], message("duplicateLabels.message")),
