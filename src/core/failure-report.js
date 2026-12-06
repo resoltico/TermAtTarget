@@ -17,7 +17,7 @@ function reportView(locale) {
     return {
         externalDetail, name: presentName, path: presentPath,
         say: (id, params) => render(locale, id, params),
-        answer: (answer) => answerLabel(locale, answer),
+        answer: (answer, via) => answerLabel(locale, answer, via),
         settingLabel: (key) => settingLabel(locale, key),
         valueLabel: (key, value) => valueLabel(locale, key, value),
         settingDetails(setting, saved) {
@@ -49,4 +49,4 @@ function refusalBody(locale, refusal) {
     return OUTCOMES[refusal.kind].body(reportView(locale), refusal.params);
 }
 
-module.exports = { failureReport, refusalBody };
+module.exports = { failureReport, refusalBody, reportView };

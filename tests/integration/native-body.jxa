@@ -209,6 +209,9 @@ function run(argv) {
     refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
     refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
 
+    const overlong = base + "/" + "x".repeat(256);
+    refused([overlong], configured, "pathTooLong", "overlong-component-is-refused", overlong);
+
     const unreadableAlias = base + "/unreadable-alias";
     fails(function () { host.files.resolveAlias(unreadableAlias); }, function (error) {
         return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 513;

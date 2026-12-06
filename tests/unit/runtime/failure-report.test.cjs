@@ -107,10 +107,10 @@ test("signal reports identify the signal number", () => {
     assert.match(report.message, /open stopped with signal 11\./u);
 });
 
-test("an inaccessible location suggests checking privacy access", () => {
+test("an inaccessible location suggests checking permissions and Shortcuts access", () => {
     assert.deepEqual(failureReport(refuse("locationUnreadable", { path: "/work" })), {
         heading: "Term At Target can't read this location",
         message: "macOS denied access to /\u{2068}work\u{2069}. " +
-            "Check that Term At Target is allowed to read it in System Settings › Privacy & Security, or choose another item."
+            "Check its permissions in Finder's Get Info window, or choose another item. If it's in a folder macOS protects, such as Desktop or Documents, also check the access Shortcuts has been given."
     });
 });

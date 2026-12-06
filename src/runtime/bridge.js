@@ -48,6 +48,7 @@ function nativeFailure(bridge, operation, path, error) {
 
 const FILE_READ_NOT_FOUND = 260;
 const FILE_READ_NO_PERMISSION = 257;
+const FILE_READ_INVALID_NAME = 258;
 const FILE_READ_UNKNOWN = 256;
 const POSIX_ELOOP = 62;
 
@@ -73,6 +74,11 @@ function filesystemFailure(bridge, operation, path, error) {
     // Cocoa 256 with POSIX ELOOP underneath. Cocoa 256 alone is generic.
     if (isCocoaError(failure, FILE_READ_UNKNOWN) && hasUnderlyingLoop(bridge, error)) {
         return fault("symlinkLoop", failure.params);
+    }
+    // macOS 27.2.1, 2026-12-06: attributes return Cocoa 258 for a 256-byte
+    // component or for a 1042-byte path whose components are all within the limit.
+    if (isCocoaError(failure, FILE_READ_INVALID_NAME)) {
+        return fault("pathInvalidName", failure.params);
     }
     // macOS 27.2.1, 2026-12-06: attributes below an unsearchable folder return Cocoa 257.
     return isCocoaError(failure, FILE_READ_NO_PERMISSION) ? fault("permissionDenied", failure.params) : failure;

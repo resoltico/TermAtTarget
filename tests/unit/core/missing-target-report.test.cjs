@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { failureReport } = require("../../../src/core/failure-report.js");
+const { failureReport, reportView } = require("../../../src/core/failure-report.js");
 const { refuse } = require("../../../src/core/outcomes.js");
 
 test("missing targets name the item and give exactly one applicable remedy", () => {
@@ -20,4 +20,12 @@ test("missing targets name the item and give exactly one applicable remedy", () 
                 { heading, message: `${body} ${sentence}` });
         }
     }
+});
+
+
+test("the report view renders Follow with the kind of item being followed", () => {
+    const { answer } = reportView("en");
+
+    assert.equal(answer("follow", "alias"), "Follow Alias");
+    assert.equal(answer("follow", "symlink"), "Follow Link");
 });

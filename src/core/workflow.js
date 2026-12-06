@@ -85,8 +85,13 @@ function execute(input, host) {
             return { kind: "cancelled" };
         }
 
-        if (isFault(error) && error.kind === "permissionDenied") {
-            return { kind: "refused", refusal: refuse("locationUnreadable", { path: error.params.path }) };
+        if (isFault(error)) {
+            if (error.kind === "permissionDenied") {
+                return { kind: "refused", refusal: refuse("locationUnreadable", { path: error.params.path }) };
+            }
+            if (error.kind === "pathInvalidName") {
+                return { kind: "refused", refusal: refuse("pathTooLong", { path: error.params.path }) };
+            }
         }
 
         if (isRefusal(error)) {

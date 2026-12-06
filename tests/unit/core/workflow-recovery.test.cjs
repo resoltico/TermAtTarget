@@ -140,11 +140,13 @@ test("a permission fault or an unexpected error during link following keeps its 
     }
 });
 
-test("a classified filesystem permission denial becomes a location refusal without launching", () => {
-    const io = missingSelectionIO(fault("permissionDenied", { ...native(NO_TARGET), code: 257 }));
+test("classified filesystem denials and path length failures become refusals without launching", () => {
+    for (const [failure, code, refusal] of [["permissionDenied", 257, "locationUnreadable"], ["pathInvalidName", 258, "pathTooLong"]]) {
+        const io = missingSelectionIO(fault(failure, { ...native(NO_TARGET), code }));
 
-    assertRefused(execute(NO_TARGET, hostFor(io)), "locationUnreadable", { path: NO_TARGET });
-    assert.equal(calls(io).includes("launch"), false);
+        assertRefused(execute(NO_TARGET, hostFor(io)), refusal, { path: NO_TARGET });
+        assert.equal(calls(io).includes("launch"), false);
+    }
 });
 
 test("a native link limit names the selected path even when validating a different folder", () => {
