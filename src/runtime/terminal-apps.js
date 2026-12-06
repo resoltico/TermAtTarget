@@ -36,8 +36,8 @@ function isInstalled(bridge, id) {
 // reason 2 and the signal number as the status for a self-signalling helper.
 const UNCAUGHT_SIGNAL = 2;
 
-function launch(bridge, files, { terminal, path }) {
-    const ran = supervise(bridge, files, {
+function launch(bridge, { terminal, path }) {
+    const ran = supervise(bridge, {
         executable: OPEN,
         arguments: ["-b", TERMINAL_BUNDLES[terminal], path],
         operation: NATIVE_OPERATIONS.LAUNCH,
@@ -56,10 +56,10 @@ function launch(bridge, files, { terminal, path }) {
     }
 }
 
-function createTerminalApps(bridge, files) {
+function createTerminalApps(bridge) {
     return {
         isInstalled: (id) => isInstalled(bridge, id),
-        launch: (request) => launch(bridge, files, request)
+        launch: (request) => launch(bridge, request)
     };
 }
 

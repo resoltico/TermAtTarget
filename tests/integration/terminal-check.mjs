@@ -116,11 +116,13 @@ export async function checkTerminals(invoke, temp) {
     for (const id of installed) {
         const wasRunning = isRunning(id);
 
-        await opensAt(invoke, temp, id);
-        await checkSearchOnly(invoke, temp, id);
-
-        if (!wasRunning) {
-            quit(id);
+        try {
+            await opensAt(invoke, temp, id);
+            await checkSearchOnly(invoke, temp, id);
+        } finally {
+            if (!wasRunning) {
+                quit(id);
+            }
         }
     }
 

@@ -33,21 +33,22 @@ test("Foundation and AppKit are imported, and the questions get Standard Additio
 
 test("the host has every port the core asks through, each with what the core calls", () => {
     inWorld((host) => {
-        assert.deepEqual(Object.keys(host), ["files", "locale", "preferences", "terminals", "ask", "chooseFolder", "settingsScreen", "report"]);
+        assert.deepEqual(Object.keys(host), ["workflow", "readSelection", "locale", "report"]);
         assert.equal(host.locale, "en");
-        for (const name of ["ask", "chooseFolder", "report"]) {
-            assert.equal(typeof host[name], "function", name);
-        }
+        assert.equal(typeof host.report, "function");
+        assert.equal(typeof host.readSelection, "function");
+        assert.equal(typeof host.workflow.ask, "function");
+        assert.equal(typeof host.workflow.chooseFolder, "function");
 
         const ports = {
-            files: ["pathOf", "inspect", "isPackage", "home", "resolveAlias", "readLink", "canEnter", "canRead"],
+            files: ["inspect", "isPackage", "home", "resolveAlias", "readLink", "canEnter", "canRead"],
             preferences: ["load", "save"],
             terminals: ["isInstalled", "launch"],
             settingsScreen: ["pickSetting", "pickValue"]
         };
         for (const [port, names] of Object.entries(ports)) {
             for (const name of names) {
-                assert.equal(typeof host[port][name], "function", `${port}.${name}`);
+                assert.equal(typeof host.workflow[port][name], "function", `${port}.${name}`);
             }
         }
     });
@@ -55,16 +56,28 @@ test("the host has every port the core asks through, each with what the core cal
 
 test("the settings are read from the action's own preferences domain", () => {
     const seen = inWorld((host) => {
-        assert.deepEqual(host.preferences.load(), { terminal: null, folder: null, link: null });
+        assert.deepEqual(host.workflow.preferences.load(), { terminal: null, folder: null, link: null });
     });
 
     assert.deepEqual(seen.domains, ["com.resoltico.TermAtTarget"]);
 });
 
+test("the workflow receives path text from Shortcuts and the native folder chooser", () => {
+    const world = jxaWorld();
+
+    withGlobals(world.globals, () => {
+        const { workflow, readSelection } = freshly(HOST).createMacHost();
+
+        world.seen.app.chooseFolder = () => ({ toString: () => "/chosen" });
+        assert.equal(workflow.chooseFolder("Terminal"), "/chosen");
+        assert.equal(readSelection([{ toString: () => "/selected" }]), "/selected");
+    });
+});
+
 test("an out-parameter is made with $(), never Ref()", () => {
     // Measured on macOS: an NSError read back out of a Ref() crashes osascript.
     const seen = inWorld((host) => {
-        assert.throws(() => host.files.inspect("/nowhere"), { kind: "native", params: { operation: "inspect", path: "/nowhere", domain: null, code: null, description: null } });
+        assert.throws(() => host.workflow.files.inspect("/nowhere"), { kind: "native", params: { operation: "inspect", path: "/nowhere", domain: null, code: null, description: null } });
     });
 
     assert.equal(seen.attributesError, seen.outParameters[0], "the error went to a $() placeholder");
@@ -72,8 +85,8 @@ test("an out-parameter is made with $(), never Ref()", () => {
 
 test("each call makes its own out-parameter", () => {
     const seen = inWorld((host) => {
-        assert.throws(() => host.files.inspect("/a"), { kind: "native", params: { operation: "inspect", path: "/a", domain: null, code: null, description: null } });
-        assert.throws(() => host.files.inspect("/b"), { kind: "native", params: { operation: "inspect", path: "/b", domain: null, code: null, description: null } });
+        assert.throws(() => host.workflow.files.inspect("/a"), { kind: "native", params: { operation: "inspect", path: "/a", domain: null, code: null, description: null } });
+        assert.throws(() => host.workflow.files.inspect("/b"), { kind: "native", params: { operation: "inspect", path: "/b", domain: null, code: null, description: null } });
     });
 
     assert.equal(seen.outParameters.length, 2);
@@ -84,7 +97,7 @@ test("a launch is timed on the Mac's uptime clock, and a refused launch says so"
     // Uptime is monotonic: no change to the wall clock can move a deadline.
     const seen = inWorld((host) => {
         assert.throws(
-            () => host.terminals.launch({ terminal: "terminal", path: "/work" }),
+            () => host.workflow.terminals.launch({ terminal: "terminal", path: "/work" }),
             { kind: "native", params: { operation: "launch", path: "/work", domain: null, code: null, description: null } }
         );
     });

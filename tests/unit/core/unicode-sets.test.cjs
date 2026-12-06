@@ -7,7 +7,6 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const fc = require("fast-check");
 const sets = require("../../../src/core/unicode-sets.js");
 
 test("an empty table is empty, and a table of one point is that point", () => {
@@ -33,18 +32,20 @@ test("search finds each range's ends and nothing either side", () => {
     assert.equal(sets.contains(ranges, 10.5), false);
 });
 
-test("whatever the encoder writes, the decoder reads back as the same set", async () => {
-    const { encodeRanges, normalise } = await import("../../../tools/unicode/ranges.mjs");
-    const RANGE = fc.tuple(fc.integer({ min: 0, max: 0x10FFFF }), fc.integer({ min: 0, max: 300 }))
-        .map(([first, length]) => ({ first, last: Math.min(first + length, 0x10FFFF) }));
-
-    fc.assert(fc.property(fc.array(RANGE, { maxLength: 30 }), (ranges) => {
-        const expected = normalise(ranges).map(({ first, last }) => [first, last]);
-
-        assert.deepEqual(sets.decode(encodeRanges(ranges)), expected);
-    }));
+test("the tables declare Unicode 18", () => {
+    assert.equal(sets.UNICODE_VERSION, "18.0.0");
 });
 
-test("the tables are Unicode 17's", () => {
-    assert.equal(sets.UNICODE_VERSION, "18.0.0");
+test("the public lookups select the corresponding Unicode tables", () => {
+    // PHAGS-PA RA joins to the left only, and Arabic ALEF to the right only.
+    assert.equal(sets.joinsLeft(0xA872), true);
+    assert.equal(sets.joinsRight(0xA872), false);
+    assert.equal(sets.joinsLeft(0x0627), false);
+    assert.equal(sets.joinsRight(0x0627), true);
+    assert.equal(sets.isTransparent(0x064E), true);
+    assert.equal(sets.isTransparent(0x0627), false);
+    assert.equal(sets.isVirama(0x094D), true);
+    assert.equal(sets.isVirama(0x064E), false);
+    assert.equal(sets.isDefinedVariation(0x2764, 0xFE0F), true);
+    assert.equal(sets.isDefinedVariation(0x2764, 0xFE0D), false);
 });

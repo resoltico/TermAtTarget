@@ -25,7 +25,7 @@ const NAME = fc.array(fc.oneof(fc.string({ unit: "grapheme", maxLength: 3 }), RI
     .filter((name) => name.length > 0);
 
 // Never kept, in any context: these only ever hide or move text.
-const ALWAYS_SHOWN = /(?![\t\n\r])[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|\u034F|[\u00AD\u115F\u1160\u3164\uFEFF\u200B\u2060-\u2064]/u;
+const ALWAYS_SHOWN = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|\u034F|[\u00AD\u115F\u1160\u3164\uFEFF\u200B\u2060-\u2064]/u;
 
 test("nothing that only hides or moves text is ever shown unescaped", () => {
     fc.assert(fc.property(NAME, (name) => {
@@ -49,6 +49,17 @@ test("two different names are never shown as the same text", () => {
     fc.assert(fc.property(NAME, NAME, (first, second) => {
         fc.pre(first !== second);
         assert.notEqual(presentName(first), presentName(second));
+    }));
+});
+
+test("a control character and text spelling its escape are distinguishable", () => {
+    const controls = fc.oneof(fc.integer({ min: 0, max: 31 }), fc.integer({ min: 127, max: 159 }));
+
+    fc.assert(fc.property(NAME, controls, NAME, (prefix, point, suffix) => {
+        const name = `${prefix}${cp(point)}${suffix}`;
+        const spelling = `${prefix}\\u{${point.toString(16).toUpperCase().padStart(4, "0")}}${suffix}`;
+
+        assert.notEqual(presentName(name), presentName(spelling));
     }));
 });
 

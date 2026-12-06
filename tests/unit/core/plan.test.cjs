@@ -66,7 +66,7 @@ test("choosing a folder opens inside it, even when folders open at their parent"
     const io = fixture();
 
     assert.equal(destination(null, folderAction("parent"), ...ports(io)), "/work");
-    assert.deepEqual(calls(io), ["chooseFolder", "path"]);
+    assert.deepEqual(calls(io), ["chooseFolder"]);
 });
 
 test("the chosen folder is held to the path rules", () => {

@@ -3,19 +3,19 @@
  * each question shown by the real Standard Additions, the saved settings in a
  * domain of the suite's own, and the name presentation.
  */
-function superviseMode(bridge, files, base) {
+function superviseMode(bridge, base) {
     "use strict";
     const supervise = __TermAtTarget.supervise;
     const ran = function (script) {
         // Match the production deadline's monotonic time basis.
         const started = bridge.now();
-        const result = supervise(bridge, files, { executable: "/bin/sh", arguments: ["-c", script], operation: "launch", subject: "/bin/sh" });
+        const result = supervise(bridge, { executable: "/bin/sh", arguments: ["-c", script], operation: "launch", subject: "/bin/sh" });
         result.seconds = bridge.now() - started;
         return result;
     };
     let unstartable = null;
     try {
-        supervise(bridge, files, { executable: base + "/file.txt", arguments: [], operation: "launch", subject: base + "/file.txt" });
+        supervise(bridge, { executable: base + "/file.txt", arguments: [], operation: "launch", subject: base + "/file.txt" });
     } catch (error) { unstartable = error.kind; }
     return {
         quiet: ran("exit 0"),
@@ -51,7 +51,7 @@ function terminalMode(host, path, id) {
  * answer. Timing out is not one of the offered buttons, so the artifact must
  * refuse it -- which shows the options were accepted as given.
  */
-function dialogsMode(host, base) {
+function dialogsMode(host, readSelection, locale, base) {
     "use strict";
     const app = Application.currentApplication();
     app.includeStandardAdditions = true;
@@ -63,11 +63,11 @@ function dialogsMode(host, base) {
             return app.displayAlert(text, Object.assign({}, options, { givingUpAfter: 1 }));
         }
     };
-    const questions = __TermAtTarget.createQuestions(timed, host.locale);
+    const questions = __TermAtTarget.createQuestions(timed, locale);
     const ports = Object.assign({}, host, questions, {
         preferences: { load: function () { return { terminal: null, folder: null, link: null }; } }
     });
-    const askInRun = function (input) { return __TermAtTarget.execute(__TermAtTarget.readSelection(input, ports.files), ports); };
+    const askInRun = function (input) { return __TermAtTarget.execute(readSelection(input), ports); };
     const refusal = function (ask) {
         try { ask(); } catch (error) { return error.kind || String(error.message); }
         return null;
@@ -76,7 +76,7 @@ function dialogsMode(host, base) {
         start: refusal(function () { askInRun([]); }),
         folder: refusal(function () { askInRun([base + "/Demo.app"]); }),
         link: refusal(function () { askInRun([base + "/relative-link"]); }),
-        alert: refusal(function () { __TermAtTarget.createFailureReport(timed, host.locale)(new Error("A failure, shown for a second.")); })
+        alert: refusal(function () { __TermAtTarget.createFailureReport(timed, locale)(new Error("A failure, shown for a second.")); })
     };
 }
 

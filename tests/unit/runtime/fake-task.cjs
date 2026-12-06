@@ -1,6 +1,6 @@
 "use strict";
 
-const { fault } = require("../../../src/core/outcomes.js");
+const { nativeError, unwrap } = require("./fake-foundation.cjs");
 
 /*
  * NSTask, NSThread and kill() as the supervisor uses them, on a fake clock.
@@ -36,7 +36,7 @@ function scriptedTask(options, state, events) {
             return options.status;
         },
         launchAndReturnError(error) {
-            error.detail = "native-error";
+            Object.assign(error, nativeError("native-error", "1"));
             events.push("launch");
             return options.start;
         },
@@ -85,8 +85,7 @@ function fakeTask(given = {}) {
     const events = [];
     const state = { clock: { now: 0 }, endsAt: Infinity };
     const task = scriptedTask(options, state, events);
-    const objc = { wrap: (value) => value, import: (name) => events.push(["import", name]) };
-    const files = { nativeFailure: (operation, path, error) => fault("native", { operation, path, description: error.detail, domain: "TestDomain", code: 1 }) };
+    const objc = { unwrap, wrap: (value) => value, import: (name) => events.push(["import", name]) };
     // Reading the clock at `exitsAt` or later is when that exit happens.
     const now = () => {
         failIfDue(options, state, "clock");
@@ -99,7 +98,7 @@ function fakeTask(given = {}) {
     };
     const bridge = { ns: namespace(task, options, state, events), objc, outParameter: () => ({}), now };
 
-    return { task, events, clock: state.clock, bridge, files };
+    return { task, events, clock: state.clock, bridge };
 }
 
 // The recorded events of one kind.

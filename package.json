@@ -1,6 +1,6 @@
 {
   "name": "term-at-target-macos",
-  "version": "3.0.2",
+  "version": "3.1.0",
   "private": true,
   "description": "A dependency-free JXA Shortcuts action that opens a terminal app at a deliberate filesystem location",
   "license": "AGPL-3.0-only",
@@ -22,12 +22,14 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "lint": "node tools/lint.mjs",
-    "lint:js": "eslint .",
+    "lint:js": "eslint --max-warnings 0 .",
     "test": "node --test \"tests/unit/**/*.test.cjs\" \"tests/repo/**/*.test.cjs\"",
     "test:unit": "node --test \"tests/unit/**/*.test.cjs\"",
+    "test:fuzz": "node --require ./tests/fuzz.cjs --test --test-timeout=30000 \"tests/unit/**/*-properties.test.cjs\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"tests/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"tests/unit/**/*.test.cjs\" \"tests/repo/**/*.test.cjs\"",
     "test:mutation": "stryker run",
-    "quality": "npm run lint && npm run lint:js && npm run test:coverage && npm run test:mutation",
+    "test:mutation:check": "node --input-type=module -e \"import { verifyMutation } from './tools/verify-mutation.mjs'; console.log(await verifyMutation());\"",
+    "quality": "npm run lint && npm run lint:js && npm run test:coverage && npm run test:mutation:check",
     "test:integration:macos": "node tests/integration/macos.mjs",
     "package": "node tools/package.mjs"
   },
@@ -38,7 +40,8 @@
     "acorn": "8.19.0",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
-    "fast-check": "4.11.0"
+    "fast-check": "4.11.0",
+    "yaml": "2.9.1"
   },
   "copyright": "2026 Ervins Strauhmanis",
   "packageManager": "npm@12.2.3",

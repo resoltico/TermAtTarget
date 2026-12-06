@@ -1,6 +1,6 @@
 "use strict";
 
-const { perform } = require("./bridge.js");
+const { nativeFailure, perform } = require("./bridge.js");
 
 /*
  * One helper process, run to its end or to a deadline, whichever comes first.
@@ -83,13 +83,13 @@ function abandon(bridge, task, lost) {
     return { finished: false, lost, stopped, pid, cleanup };
 }
 
-function supervise(bridge, files, command) {
+function supervise(bridge, command) {
     const expiry = bridge.now() + DEADLINE_SECONDS;
     const task = taskFor(bridge, command);
     const error = bridge.outParameter();
 
     if (!task.launchAndReturnError(error)) {
-        throw files.nativeFailure(command.operation, command.subject, error);
+        throw nativeFailure(bridge, command.operation, command.subject, error);
     }
 
     try {

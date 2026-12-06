@@ -143,16 +143,31 @@ test("the scheduled audit examines the whole lockfile and preserves its report",
     assert.match(portable, /if: always\(\)[\s\S]+reports\//u);
 });
 
-test("every release job that builds or invokes the render checks needs the tag from the ref", async () => {
-    const { assertReleaseIdentity } = await import("../../tools/lint/workflow-rules.mjs");
-    const fixture = (command, env = "") => `jobs:\n  candidate:\n${env}    steps:\n      - run: ${command}\n`;
-    const tagFromRef = `    env:\n      TERM_AT_TARGET_RELEASE_TAG: \${{ github.ref_name }}\n`;
+test("the larger fuzz campaign runs for scheduled and manual Quality jobs", async () => {
+    const portable = job(await read("quality.yml"), "source-quality");
 
-    for (const command of ["npm run build", "npm run quality", "npm run test:integration:macos", "node tools/lint.mjs"]) {
-        assert.doesNotThrow(() => assertReleaseIdentity(fixture(command, tagFromRef)));
-        assert.throws(() => assertReleaseIdentity(fixture(command)), /candidate renders the artifact and must set TERM_AT_TARGET_RELEASE_TAG/u);
-        assert.throws(() => assertReleaseIdentity(fixture(command, tagFromRef.replace("github.ref_name", "github.sha"))), /must set TERM_AT_TARGET_RELEASE_TAG/u);
-    }
-    assert.doesNotThrow(() => assertReleaseIdentity(fixture("node tools/verify-native.mjs")));
-    assert.doesNotThrow(() => assertReleaseIdentity(fixture("npm run lint:js")));
+    assert.match(portable, /if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\s+run: npm run test:fuzz/u);
+});
+
+const TAG_PIN = `TERM_AT_TARGET_RELEASE_TAG: \${{ github.ref_name }}`;
+
+test("the release derives one workflow-wide identity from the tag ref", async () => {
+    const { assertReleaseIdentity } = await import("../../tools/lint/workflow-rules.mjs");
+    const release = await read("release.yml");
+
+    assert.doesNotThrow(() => assertReleaseIdentity(release));
+    assert.throws(() => assertReleaseIdentity(release.replace(TAG_PIN, "UNUSED: value")), /must set TERM_AT_TARGET_RELEASE_TAG/u);
+    assert.throws(() => assertReleaseIdentity(release.replace(TAG_PIN, TAG_PIN.replace("github.ref_name", "github.sha"))),
+        /must set TERM_AT_TARGET_RELEASE_TAG/u);
+    assert.doesNotThrow(() => assertReleaseIdentity(`env: { ${TAG_PIN.replace(": ", ': "')}"}\njobs: {delegate: {uses: ./.github/workflows/build.yml}}`));
+});
+
+test("jobs and steps cannot override the release identity", async () => {
+    const { assertReleaseIdentity } = await import("../../tools/lint/workflow-rules.mjs");
+    const prefix = `env:\n  ${TAG_PIN}\njobs:\n  candidate:\n`;
+
+    assert.throws(() => assertReleaseIdentity(`${prefix}    env:\n      ${TAG_PIN}\n    steps:\n      - run: npm run build\n`),
+        /candidate must inherit TERM_AT_TARGET_RELEASE_TAG/u);
+    assert.throws(() => assertReleaseIdentity(`${prefix}    steps:\n      - run: npm run build\n        env:\n          ${TAG_PIN}\n`),
+        /candidate must inherit TERM_AT_TARGET_RELEASE_TAG/u);
 });

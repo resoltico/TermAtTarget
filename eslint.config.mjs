@@ -1,15 +1,15 @@
 /*
- * ESLint configuration — strictest mode.
+ * ESLint configuration for the bundle, Node tooling, and native tests.
  *
- * The base is `js.configs.all`, which enables every core ESLint rule rather
- * than the curated `recommended` subset. `all` is not version-stable: a new
- * rule in a later release turns on by itself. That is why eslint is pinned to
- * an exact version in package.json and moved deliberately through Dependabot.
+ * The bundle source and Node tooling use `js.configs.all`. That preset can
+ * enable new rules when ESLint is updated, so the version is pinned and
+ * updated with review.
  *
  * The globals and the rule adjustments live in tools/eslint/; this file only
  * assembles them per area of the tree.
  */
 import js from "@eslint/js";
+import { generatedDirectories } from "./tools/repository.mjs";
 import {
     nodeGlobals,
     commonjsGlobals,
@@ -26,21 +26,20 @@ import { deliberateExceptions, tunedRules } from "./tools/eslint/rules.mjs";
  * half of the check. tools/lint/language-target.mjs is the precise half.
  */
 const JXA_ECMA_VERSION = 2022;
+const bundledGlobals = { ...commonjsGlobals, __dirname: "off", __filename: "off" };
+const nativeModes = ["superviseMode", "terminalMode", "dialogsMode", "preferencesMode", "presentMode"];
 
 export default [
     {
-        ignores: [
-            "dist/**",
-            "node_modules/**",
-            // Stryker copies the tree into a sandbox to mutate it.
-            ".stryker-tmp/**",
-            "reports/**"
-        ]
+        ignores: generatedDirectories.map((directory) => `**/${directory}/`)
     },
 
-    js.configs.all,
-
-    { rules: { ...deliberateExceptions, ...tunedRules } },
+    { linterOptions: { noInlineConfig: true } },
+    {
+        ...js.configs.all,
+        files: ["**/*.{js,mjs,cjs}"],
+        rules: { ...js.configs.all.rules, ...deliberateExceptions, ...tunedRules }
+    },
 
     {
         // Portable planning core: CommonJS for Node, concatenated for JXA.
@@ -48,7 +47,7 @@ export default [
         languageOptions: {
             ecmaVersion: JXA_ECMA_VERSION,
             sourceType: "commonjs",
-            globals: commonjsGlobals
+            globals: bundledGlobals
         }
     },
 
@@ -58,7 +57,16 @@ export default [
         languageOptions: {
             ecmaVersion: JXA_ECMA_VERSION,
             sourceType: "commonjs",
-            globals: { ...commonjsGlobals, ...jxaGlobals }
+            globals: { ...bundledGlobals, ...jxaGlobals }
+        },
+        rules: {
+            // JXA supplies this one-character Objective-C namespace.
+            "id-length": ["error", { exceptions: ["$"] }],
+            // Foundation and Launch Services provide these capitalized methods.
+            "new-cap": ["error", { capIsNewExceptions: [
+                "NSHomeDirectory", "URLWithString", "URLByResolvingBookmarkDataOptionsRelativeToURLBookmarkDataIsStaleError",
+                "URLForApplicationWithBundleIdentifier"
+            ] }]
         }
     },
 
@@ -66,10 +74,15 @@ export default [
         /*
          * Foundation's option sets are bit masks -- the alias-resolution
          * options are combined with |, as Foundation combines them. Spelling
-         * them any other way would hide what they are. Scoped to the runtime.
+         * them any other way would hide what they are.
          */
-        files: ["src/runtime/**/*.js"],
+        files: ["src/runtime/links.js"],
         rules: { "no-bitwise": "off" }
+    },
+    {
+        files: ["tests/unit/runtime/fake-jxa.cjs", "tools/eslint/globals.mjs"],
+        // These files declare or stand in for the same JXA namespace.
+        rules: { "id-length": ["error", { exceptions: ["$"] }] }
     },
 
     {
@@ -82,10 +95,7 @@ export default [
         },
         rules: {
             // The gate reports its progress on stdout.
-            "no-console": "off",
-            // Checks run in sequence on purpose: the first failure should stop
-            // the gate rather than racing every file at once.
-            "no-await-in-loop": "off"
+            "no-console": "off"
         }
     },
 
@@ -95,13 +105,25 @@ export default [
         languageOptions: {
             ecmaVersion: "latest",
             sourceType: "module",
-            globals: { ...nodeGlobals, AbortController: "readonly", Buffer: "readonly" }
+            globals: nodeGlobals
         },
         rules: {
             "no-console": "off",
-            "no-await-in-loop": "off",
             "no-magic-numbers": "off"
         }
+    },
+    {
+        files: [
+            "tools/lint.mjs",
+            "tests/integration/fixtures.mjs",
+            "tests/integration/shortcuts/alert.mjs",
+            "tests/integration/shortcuts/route.mjs",
+            "tests/integration/terminal-check.mjs",
+            "tests/integration/terminal-cwd.mjs"
+        ],
+        // Stop at the first source or fixture failure. Interactive checks
+        // share Finder, Shortcuts and terminal state, or poll for a result.
+        rules: { "no-await-in-loop": "off" }
     },
 
     {
@@ -109,7 +131,7 @@ export default [
         languageOptions: {
             ecmaVersion: "latest",
             sourceType: "commonjs",
-            globals: { ...commonjsGlobals, ...jxaGlobals, globalThis: "writable" }
+            globals: { ...nodeGlobals, ...commonjsGlobals }
         },
         rules: {
             // Test fixtures are literal on purpose: naming 2480 as a constant
@@ -117,5 +139,33 @@ export default [
             // the assertion tautological.
             "no-magic-numbers": "off"
         }
+    },
+
+    {
+        // These are JXA scripts stitched together or loaded by Shortcuts.
+        // Apply ESLint's correctness rules alongside the source and native gates.
+        ...js.configs.recommended,
+        files: ["tests/integration/**/*.jxa"],
+        languageOptions: { ecmaVersion: JXA_ECMA_VERSION, sourceType: "script", globals: jxaGlobals }
+    },
+    {
+        files: ["tests/integration/native-*.jxa"],
+        languageOptions: { globals: { __TermAtTarget: "readonly" } }
+    },
+    {
+        files: ["tests/integration/native-body.jxa"],
+        languageOptions: {
+            globals: { NATIVE_FIXTURES: "readonly", ...Object.fromEntries(nativeModes.map((name) => [name, "readonly"])) }
+        }
+    },
+    {
+        files: ["tests/integration/native-modes.jxa"],
+        // The companion script invokes these functions after concatenation.
+        rules: { "no-unused-vars": ["error", { varsIgnorePattern: `^(${nativeModes.join("|")})$` }] }
+    },
+    {
+        files: ["tests/integration/native-body.jxa", "tests/integration/shortcuts/loader.jxa"],
+        // osascript and Shortcuts invoke this entry point.
+        rules: { "no-unused-vars": ["error", { varsIgnorePattern: "^run$" }] }
     }
 ];

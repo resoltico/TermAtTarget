@@ -88,15 +88,18 @@ test("a flat list whose items only resemble the envelope is taken as it is", () 
 test("only one received item reaches the path adapter", () => {
     const item = {};
     const seen = [];
-    const files = { pathOf(value) { seen.push(value); return "/work"; } };
+    const pathOf = (value) => {
+        seen.push(value);
+        return "/work";
+    };
 
     for (const empty of [null, undefined, [], [[], { source: "", ignoresInput: false }]]) {
-        assert.equal(readSelection(empty, files), null);
+        assert.equal(readSelection(empty, pathOf), null);
     }
 
-    assert.throws(() => readSelection([item, item], files), { kind: "multipleSelection", params: {} });
+    assert.throws(() => readSelection([item, item], pathOf), { kind: "multipleSelection", params: {} });
     assert.deepEqual(seen, []);
-    assert.equal(readSelection(item, files), "/work");
-    assert.equal(readSelection([item], files), "/work");
+    assert.equal(readSelection(item, pathOf), "/work");
+    assert.equal(readSelection([item], pathOf), "/work");
     assert.deepEqual(seen, [item, item]);
 });

@@ -82,7 +82,7 @@ test("choosing a folder opens inside it, whatever folders are set to", () => {
     const io = fixture({}, {}, { folder: "parent" });
 
     assert.deepEqual(execute(null, hostFor(io)), { kind: "opened", terminal: "terminal", path: "/work" });
-    assert.deepEqual(calls(io), ["load", "installed", "ask:start", "installed", "chooseFolder", "path", "inspect", "inspect", "validate", "launch"]);
+    assert.deepEqual(calls(io), ["load", "installed", "ask:start", "installed", "chooseFolder", "inspect", "inspect", "validate", "launch"]);
     assert.equal(asked(io, "start")[0].params.reason, "ready");
     assert.deepEqual(io.events.at(-1), ["launch", "/work", "terminal"]);
 });

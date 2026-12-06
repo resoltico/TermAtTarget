@@ -40,9 +40,9 @@ identifies the exit status or signal when available. If the result is
 unconfirmed, it reports when the command may still be running.
 
 The terminal app receives a path after validation. Another process can
-rename, remove or replace the directory in that interval. A successful
-helper exit indicates the handoff. The terminal's profile and startup
-commands can still affect the shell's working directory. Ordinary filesystem
+rename, remove or replace the folder in that interval. A successful
+helper exit confirms the handoff to macOS. The terminal's profile and
+startup commands can still affect the shell's working directory. Ordinary filesystem
 permissions and Shortcuts access controls apply throughout. The access
 denial alert points to the item's permissions in Finder's Get Info and,
 for protected folders, to the access Shortcuts has been given. Foundation
@@ -60,9 +60,10 @@ its own request. Saving a setting writes its key individually.
 
 ## Provenance
 
-For a release script, check the SHA-256 manifest for byte integrity and
-verify the GitHub build attestation against the project repository. Both the
-download and a local build include a checksum manifest. [Verification commands](INSTALL.txt)
+For a release script, verify the GitHub build attestations for the script
+and manifest against the project repository, then use the manifest to check
+the script's bytes. A local build also generates a checksum manifest.
+[Verification commands](INSTALL.txt)
 
 ## Reporting
 

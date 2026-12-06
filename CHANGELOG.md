@@ -2,18 +2,23 @@
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-06
+
 - Apply one 32-hop limit to Finder aliases, symbolic links, mixed chains, and links in path prefixes. Name the selected path when the limit is reached.
+- Follow Finder bookmarks to renamed folders and recreated links while counting each alias hop.
 - Refuse folders Ghostty cannot read. Folder and link questions omit unavailable destinations and explain why when one choice remains.
 - For access denials, check Finder's Get Info permissions and Shortcuts access to protected folders. If the alert can't open, its text goes to Shortcuts.
 - Missing-item alerts omit macOS details. Alerts for missing link and alias targets identify the problem and suggest one applicable remedy.
-- Report paths that exceed macOS length limits. File URL alerts explain local authorities and accepted path syntax.
-- Isolate displayed names and path components to keep right-to-left text in reading order.
-- Use Settings labels in invalid-value alerts. Rename the alias and link setting and its Follow it option. Existing settings carry over.
+- Explain path-length failures, including during link expansion. File URL alerts explain local authorities and accepted path syntax.
+- Isolate names and path components for right-to-left display. Render text with many emoji in one pass so long refusal alerts can display promptly.
+- Name the alias and link setting and its Follow it option consistently in Settings and alerts. Existing settings carry over.
 - Launch alerts report the open command's exit status or signal. An unconfirmed launch reports a timeout or loss of status and warns that the window may still appear.
-- Mark checkout and source-archive builds in the artifact header. Release jobs must supply the matching tag as the build identity.
-- Use Node 26.14.0 or newer to build and check the project. The toolchain check verifies the npm version in the contributor install command.
-- Update ESLint to 10.16.0 and move the mutation runner to glob 15.0.0, with refreshed transitive dependencies.
-- Keep generated QA and release outputs out of mutation sandboxes and give the hosted quality job time to finish uploading evidence.
+- Mark checkout and source-archive builds in the artifact header. All release jobs inherit the build identity from the release tag.
+- Use Node 26.14.0 or newer to build and check the project. The toolchain gate checks the npm install command and the lockfile's engine ranges.
+- Update ESLint to 10.16.0, the mutation runner's glob dependency to 15.0.0, and the setup-node action to 7.2.0. Refresh compatible transitive dependencies.
+- Lint native JXA, parse workflow YAML to check action pins, and verify generated-output ignores with Git. ESLint rejects inline rule changes.
+- Run a larger fuzz campaign in scheduled and manual Quality jobs. The mutation gate rejects unresolved results and counts timeouts separately from test kills.
+- Exclude generated release outputs and exhaustive Unicode data checks from mutation campaigns. The portable suite still verifies the vendored data exhaustively.
 
 ## [3.0.2] - 2026-11-24
 

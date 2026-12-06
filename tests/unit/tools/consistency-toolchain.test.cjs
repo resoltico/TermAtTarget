@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { fakeRepo, packageJson, loadConsistency } = require("./fake-repo.cjs");
+const { fakeRepo, packageJson, lockJson, loadConsistency } = require("./fake-repo.cjs");
 
 /*
  * The Node pin and the language year each appear in two places.
@@ -31,7 +31,7 @@ test("a Node pin disagreement names the file that disagrees", async () => {
     const { checkNodeVersion } = await loadConsistency();
     const disagreements = [
         [".node-version", "26.9.9\n", ".node-version: 26.9.9"],
-        ["package.json", packageJson({ engines: { node: ">=26.9.9" } }), "package.json engines: 26.9.9"]
+        ["package.json", packageJson({ engines: { node: ">=26.9.9" } }), "package.json engines.node: 26.9.9"]
     ];
 
     await Promise.all(disagreements.map(([name, content, label]) =>
@@ -44,6 +44,27 @@ test("a Node pin disagreement names the file that disagrees", async () => {
                 return true;
             }
         )));
+});
+
+test("the Node version file must be exact and package.json must declare a floor", async () => {
+    const { checkNodeVersion } = await loadConsistency();
+
+    await assert.rejects(() => checkNodeVersion(fakeRepo({ ".node-version": "lts/*\n" })), /declared value in \.node-version/u);
+    await assert.rejects(() => checkNodeVersion(fakeRepo({
+        "package.json": packageJson({ engines: { node: "26.8.1" } })
+    })), /declared value in package\.json engines\.node/u);
+});
+
+test("the lockfile root carries the package engine ranges", async () => {
+    const { checkLockedEngines } = await loadConsistency();
+
+    await checkLockedEngines(fakeRepo());
+    await assert.rejects(() => checkLockedEngines(fakeRepo({
+        "package-lock.json": lockJson(undefined, undefined, { engines: { node: ">=26.8.1", npm: ">=12.0.0" } })
+    })), /npm engine ranges disagree/u);
+    await assert.rejects(() => checkLockedEngines(fakeRepo({
+        "package-lock.json": lockJson(undefined, undefined, { engines: null })
+    })), /node engine ranges disagree/u);
 });
 
 test("the language year is stated once for the artifact and once for ESLint", async () => {

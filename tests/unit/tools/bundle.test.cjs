@@ -175,8 +175,8 @@ test("the native entry exports the adapters in the test bundle", async () => {
 
     vm.runInContext(code, context);
     assert.deepEqual(Object.keys(context[ARTIFACT]).sort(), [
-        "createFailureReport", "createFoundation", "createMacHost", "createPreferences",
-        "createQuestions", "execute", "failureReport", "presentName", "presentPath", "readSelection", "refuse", "supervise", "terminalApp", "validateDirectory"
+        "createFailureReport", "createMacHost", "createPreferences",
+        "createQuestions", "execute", "failureReport", "presentName", "presentPath", "refuse", "supervise", "terminalApp", "validateDirectory"
     ]);
     assert.equal(typeof context[ARTIFACT].execute, "function");
 });

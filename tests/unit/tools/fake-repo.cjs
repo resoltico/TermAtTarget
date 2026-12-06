@@ -24,7 +24,7 @@ function lockJson(version = "1.2.3", name = "project", rootOverrides = {}) {
     return JSON.stringify({
         name,
         version,
-        packages: { "": { name, version, ...rootOverrides } }
+        packages: { "": { name, version, engines: { node: ">=26.8.1", npm: ">=12.2.1" }, ...rootOverrides } }
     });
 }
 

@@ -95,9 +95,21 @@ export async function checkNodeVersion(read = readFromDisk) {
     const packageJson = await readJson(read, "package.json");
 
     return assertAll("Node versions", [
-        [".node-version", (await read(".node-version")).trim()],
-        ["package.json engines", packageJson.engines.node.replace(/^>=/u, "")]
+        extract((await read(".node-version")).trim(), /^(?<value>\d+\.\d+\.\d+)$/u, ".node-version"),
+        extract(String(packageJson.engines.node), /^>=(?<value>\d+\.\d+\.\d+)$/u, "package.json engines.node")
     ]);
+}
+
+export async function checkLockedEngines(read = readFromDisk) {
+    const packageJson = await readJson(read, "package.json");
+    const lock = await readJson(read, "package-lock.json");
+
+    for (const name of ["node", "npm"]) {
+        assertAll(`${name} engine ranges`, [
+            ["package.json", packageJson.engines[name]],
+            ["package-lock.json (root package)", lock.packages[""].engines?.[name]]
+        ]);
+    }
 }
 
 /*
@@ -144,6 +156,7 @@ export async function checkConsistency(read = readFromDisk) {
     const language = await checkLanguageYear(read);
     const url = await checkRepositoryUrl(read);
 
+    await checkLockedEngines(read);
     // The version the files agree on has release notes, dated, to publish.
     extractNotes(await read("CHANGELOG.md"), version);
 

@@ -11,6 +11,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const path = require("node:path");
+const { readSelection } = require("../../../src/runtime/shortcuts-input.js");
 const { freshly } = require("./fake-jxa.cjs");
 
 const HOST = path.resolve(__dirname, "../../../src/runtime/host.js");
@@ -18,7 +19,7 @@ const ENTRY = path.resolve(__dirname, "../../../src/runtime/entry.js");
 
 // The entry, loaded against a stand-in host and whatever workflow is cached.
 function entryWith(standIns) {
-    require.cache[HOST].exports = { createMacHost: standIns.createMacHost };
+    require.cache[HOST].exports = { createMacHost: () => ({ readSelection, ...standIns.createMacHost() }) };
     delete require.cache[ENTRY];
 
     return require(ENTRY);
@@ -45,7 +46,8 @@ function withStandIns(standIns, action) {
 
 test("a run hands the workflow its input and a new host", () => {
     const received = [];
-    const madeHost = { files: { pathOf: (value) => value.path } };
+    const workflow = {};
+    const madeHost = { workflow, readSelection: (input) => readSelection(input, (value) => value.path) };
     const answer = withStandIns({
         createMacHost: () => madeHost,
         execute(...args) {
@@ -55,8 +57,8 @@ test("a run hands the workflow its input and a new host", () => {
     }, (entry) => entry.run([[{ path: "/input" }], { source: "", ignoresInput: false }]));
 
     assert.deepEqual(answer, []);
-    assert.deepEqual(received, [["/input", madeHost]]);
-    assert.equal(received[0][1], madeHost);
+    assert.deepEqual(received, [["/input", workflow]]);
+    assert.equal(received[0][1], workflow);
 });
 
 test("a refused or failed run is told in the host's alert, and then ends quietly", () => {

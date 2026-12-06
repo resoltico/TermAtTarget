@@ -4,9 +4,9 @@
   "testRunner_comment": "The tap runner executes each test file directly (node <file>), which keeps it in the same process as Stryker coverage hook. Running them via `node --test` forks a child per file, the hook records nothing, and every mutant reports NoCoverage.",
   "testRunner": "tap",
   "coverageAnalysis": "perTest",
-  "ignorePatterns_comment": "Generated reports, release outputs and Finder metadata are not mutation test inputs.",
-  "ignorePatterns": ["/reports", "/artifacts", "/dist", ".DS_Store"],
-  "mutate_comment": "Only code that tests/unit can meaningfully kill. tests/repo reads the real source tree, which a mutation sandbox deliberately alters, so it is not part of the runner. The Unicode tables are generated data, checked against their sources, not code to mutate.",
+  "ignorePatterns_comment": "Skip release outputs and Finder metadata. Stryker already excludes reports and its own sandbox.",
+  "ignorePatterns": ["/artifacts", "/dist", ".DS_Store"],
+  "mutate_comment": "Mutate handwritten shipped code with isolated tests. Repository tests verify the original tree and exhaustively compare Unicode tables with the vendored data.",
   "mutate": [
     "src/**/*.js",
     "!src/core/unicode-tables.js"
@@ -26,15 +26,16 @@
   "clearTextReporter": {
     "maxTestsToLog": 0
   },
-  "incremental_comment": "Incremental mode is off so each run checks all mutants against the current tests.",
+  "incremental": false,
+  "incremental_comment": "Each run checks all mutants against the current tests.",
   "thresholds": {
     "high": 100,
     "low": 99,
-    "break": 98
+    "break": 100
   },
   "tempDirName": ".stryker-tmp",
   "timeoutMS": 20000,
-  "thresholds_comment": "break sits a couple of points below the measured score (100 at the last full run), so an ordinary change cannot fail on noise while a real drop in test strength does.",
+  "thresholds_comment": "Survivors and uncovered mutants lower the score below 100. The full gate also checks result kinds because timeouts count as detected and runner errors are excluded from the score.",
   "tap_comment": "The fast-check settings file pins the seed and the case count for a campaign only, so every mutant meets the same inputs; everywhere else the properties run on fast-check's defaults. See tests/unit/fast-check-mutation.cjs.",
   "tap": {
     "nodeArgs": [

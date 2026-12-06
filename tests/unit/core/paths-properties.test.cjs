@@ -66,6 +66,17 @@ test("a URL whose host is localhost is the same path", () => {
         }));
 });
 
+test("absolute input preserves whether a separator followed the final component", () => {
+    const separator = fc.constantFrom("/", "//", "///");
+
+    fc.assert(fc.property(COMPONENTS, separator, fc.boolean(), fc.boolean(), (components, slash, slashed, url) => {
+        const names = url ? components.map(encodeURIComponent) : components;
+        const text = `${url ? "file://" : ""}${slash}${names.join(slash)}${slashed ? slash : ""}`;
+
+        assert.deepEqual(paths.selectedPath(text), { path: pathOf(components), slashed });
+    }));
+});
+
 test("the parent is every component but the last, and the root's parent is root", () => {
     fc.assert(fc.property(COMPONENTS, (components) => {
         assert.equal(paths.parentPath(pathOf(components)), pathOf(components.slice(0, -1)));

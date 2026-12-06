@@ -2,86 +2,40 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-
+const path = require("node:path");
 const load = () => import("../../../tools/lint/ignore-rules.mjs");
-const COVERED = ["node_modules/", "reports/", "artifacts/", ".stryker-tmp/", "dist/"];
 
-test("comments and blank lines are not patterns", async () => {
-    const { parseIgnore } = await load();
+const COVERED = "node_modules/\nreports/\nartifacts/\n.stryker-tmp/\ndist/\n";
+const WITHOUT_DIST = COVERED.replace("dist/\n", "");
 
-    assert.deepEqual(
-        parseIgnore("# a note\n\nnode_modules/\n\n  reports/  \n"),
-        ["node_modules/", "reports/"]
-    );
-});
-
-test("a pattern matches however its slashes are written", async () => {
-    const { ignoresPath } = await load();
-
-    for (const pattern of ["dist", "dist/", "/dist", "/dist/"]) {
-        assert.equal(
-            ignoresPath([pattern], "dist/"),
-            true,
-            `${pattern} ignores dist/`
-        );
-    }
-
-    assert.equal(ignoresPath(["distant/"], "dist/"), false, "not a prefix match");
-});
-
-test("a later negation wins, as it does in git", async () => {
-    const { ignoresPath } = await load();
-
-    assert.equal(ignoresPath(["dist/", "!dist/"], "dist/"), false);
-    assert.equal(ignoresPath(["!dist/", "dist/"], "dist/"), true);
-});
-
-test("everything the toolchain generates must be covered", async () => {
-    const { checkIgnoreRules } = await load();
-
-    assert.equal(checkIgnoreRules(COVERED), COVERED.length);
-
-    for (const missing of COVERED) {
-        assert.throws(
-            () => checkIgnoreRules(COVERED.filter((path) => path !== missing)),
-            new RegExp(`does not cover them: ${missing.replace(".", "\\.")}`, "u"),
-            `${missing} must be required`
-        );
-    }
-
-    // Whole, and as a list: the sentence has to say who writes these files,
-    // and two of them are two names rather than one run together.
-    assert.throws(() => checkIgnoreRules([]), (error) => {
-        assert.equal(
-            error.message,
-            "the toolchain writes these into the working tree and the ignore " +
-            `file does not cover them: ${COVERED.join(", ")}`
-        );
-
-        return true;
-    });
-});
-
-test("an exception that re-includes dist is rejected", async () => {
-    const { checkIgnoreRules } = await load();
-
-    assert.throws(() => checkIgnoreRules([...COVERED, "!dist/"]), /does not cover them: dist\//u);
-});
-
-test("the repository's own ignore file passes", async () => {
+test("the repository ignores the toolchain outputs", async () => {
     const { checkIgnores } = await load();
 
-    assert.ok(await checkIgnores() > 0);
+    assert.equal(await checkIgnores(), 5);
 });
 
-test("a pattern naming a nested path is matched whole", async () => {
-    // Only the leading and trailing slashes are optional. Stripping slashes
-    // anywhere would turn "reports/mutation/" into "reportsmutation" and stop
-    // it matching anything at all.
-    const { ignoresPath } = await load();
+test("comments count for nothing and a missing rule names its output", async () => {
+    const { checkIgnoreRules } = await load();
 
-    assert.equal(ignoresPath(["reports/mutation/"], "reports/mutation/"), true);
-    assert.equal(ignoresPath(["/a/b/"], "a/b"), true);
-    assert.equal(ignoresPath(["a/b"], "ab"), false);
-    assert.equal(ignoresPath(["reports/mutation/"], "reports/"), false);
+    await assert.rejects(() => checkIgnoreRules(`${WITHOUT_DIST  }# dist/\n`), /must be ignored by .gitignore: dist\//u);
+});
+
+test("Git's wildcard and negation precedence determines whether outputs are ignored", async () => {
+    const { checkIgnoreRules } = await load();
+    const glob = `${WITHOUT_DIST  }/dis*/\n`;
+
+    assert.equal(await checkIgnoreRules(glob), 5);
+    await assert.rejects(() => checkIgnoreRules(`${glob  }!/dist/\n`), /must be ignored by .gitignore: dist\//u);
+});
+
+test("unignored output is listed even when no directory matches", async () => {
+    const { checkIgnoreRules } = await load();
+
+    await assert.rejects(() => checkIgnoreRules(""), /node_modules\/, reports\/, artifacts\/, dist\/, \.stryker-tmp\//u);
+});
+
+test("Git failure is reported separately from an unignored path", async () => {
+    const { ignoredPaths } = await load();
+
+    assert.throws(() => ignoredPaths(path.join(__filename, "not-a-directory")), /Git could not check/u);
 });

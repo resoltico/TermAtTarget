@@ -1,50 +1,47 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { devNull, tmpdir } from "node:os";
+import path from "node:path";
+import { generatedDirectories } from "../repository.mjs";
 import { readFromDisk } from "./consistency.mjs";
 
-// These directories hold generated output outside version control.
-const GENERATED = ["node_modules/", "reports/", "artifacts/", ".stryker-tmp/", "dist/"];
+const generated = generatedDirectories.map((name) => `${name  }/`);
 
-export function parseIgnore(text) {
-    return String(text)
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== "" && !line.startsWith("#"));
+export function ignoredPaths(directory) {
+    const result = spawnSync("git", [
+        `--git-dir=${path.join(directory, ".git")}`, `--work-tree=${directory}`,
+        "-c", `core.excludesFile=${devNull}`, "check-ignore", "--no-index", "--stdin"
+    ], {
+        cwd: directory, input: `${generated.join("\n")  }\n`, encoding: "utf8"
+    });
+
+    if (result.status !== 0 && result.status !== 1) {
+        throw new Error(`Git could not check the generated output paths: ${result.error ?? result.stderr}`);
+    }
+
+    return new Set(result.stdout.trim().split("\n"));
 }
 
-function bare(pattern) {
-    return pattern.replace(/^\//u, "").replace(/\/$/u, "");
-}
+// Use Git's matching rules in a checkout with no personal excludes or index.
+export async function checkIgnoreRules(text) {
+    const directory = await mkdtemp(path.join(tmpdir(), "term-at-target-ignore-"));
 
-/*
- * Last match wins, which is how git resolves a pattern and a later negation
- * of it.
- */
-export function ignoresPath(patterns, path) {
-    let ignored = false;
+    try {
+        execFileSync("git", [`--git-dir=${path.join(directory, ".git")}`, "init", "--quiet", "--template="], { cwd: directory });
+        await writeFile(path.join(directory, ".gitignore"), text);
+        const ignored = ignoredPaths(directory);
+        const uncovered = generated.filter((target) => !ignored.has(target));
 
-    for (const pattern of patterns) {
-        const negated = pattern.startsWith("!");
-
-        if (bare(negated ? pattern.slice(1) : pattern) === bare(path)) {
-            ignored = !negated;
+        if (uncovered.length > 0) {
+            throw new Error(`The generated directories must be ignored by .gitignore: ${  uncovered.join(", ")}`);
         }
+
+        return generated.length;
+    } finally {
+        await rm(directory, { recursive: true, force: true });
     }
-
-    return ignored;
-}
-
-export function checkIgnoreRules(patterns) {
-    const uncovered = GENERATED.filter((path) => !ignoresPath(patterns, path));
-
-    if (uncovered.length > 0) {
-        throw new Error(
-            "the toolchain writes these into the working tree and the ignore " +
-            `file does not cover them: ${uncovered.join(", ")}`
-        );
-    }
-
-    return patterns.length;
 }
 
 export async function checkIgnores(read = readFromDisk) {
-    return checkIgnoreRules(parseIgnore(await read(".gitignore")));
+    return checkIgnoreRules(await read(".gitignore"));
 }

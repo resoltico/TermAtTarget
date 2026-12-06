@@ -5,6 +5,8 @@
  */
 
 export const nodeGlobals = {
+    AbortController: "readonly",
+    Buffer: "readonly",
     console: "readonly",
     process: "readonly",
     URL: "readonly",
@@ -13,11 +15,10 @@ export const nodeGlobals = {
 };
 
 export const commonjsGlobals = {
-    ...nodeGlobals,
     __dirname: "readonly",
     __filename: "readonly",
-    exports: "writable",
-    module: "writable",
+    exports: "readonly",
+    module: "readonly",
     require: "readonly"
 };
 

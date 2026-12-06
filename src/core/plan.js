@@ -148,7 +148,7 @@ function itemDestination(item, selection, folder, { files, opening }) {
 function destination(selection, settings, files, request) {
     if (selection === null) {
         // Choosing a destination is already an explicit "inside" operation.
-        return absolutePath(files.pathOf(request.chooseFolder()));
+        return absolutePath(request.chooseFolder());
     }
 
     const opening = { ask: request.ask, terminal: terminalApp(settings.terminal) };

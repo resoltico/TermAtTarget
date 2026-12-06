@@ -12,12 +12,13 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const fc = require("fast-check");
-const { physicalPath, resolveTarget, MAX_LINKS } = require("../../../src/core/resolve.js");
+const { physicalPath, resolveTarget } = require("../../../src/core/resolve.js");
 const { fixture } = require("../../helpers.cjs");
 
 const directory = { kind: "directory" };
 const link = (target) => ({ kind: "symlink", target });
 const alias = (target) => ({ kind: "alias", target });
+const LINK_LIMIT = 32;
 
 /*
  * A name for a fake filesystem entry: any text, with the two characters a name
@@ -30,32 +31,36 @@ function names(count) {
     return fc.uniqueArray(NAME, { minLength: count, maxLength: count });
 }
 
-// /first -> /second -> ... -> /goal, as symbolic links.
-function linkChain(entries) {
+function chainCases(hops) {
+    return fc.tuple(names(hops + 1), fc.array(fc.boolean(), { minLength: hops, maxLength: hops }));
+}
+
+// /first -> /second -> ... -> /goal, through aliases and symbolic links.
+function linkChain(entries, aliases) {
     const [goal, ...links] = entries;
     const items = { [`/${goal}`]: directory };
 
     links.forEach((name, index) => {
-        items[`/${name}`] = link(`/${index === 0 ? goal : links[index - 1]}`);
+        const makeLink = aliases[index] ? alias : link;
+        items[`/${name}`] = makeLink(`/${index === 0 ? goal : links[index - 1]}`);
     });
 
     return { items, start: `/${links.at(-1)}`, goal: `/${goal}` };
 }
 
 test("a chain of links within the budget reaches the directory it ends at", () => {
-    const CHAIN = fc.integer({ min: 1, max: MAX_LINKS }).chain((length) => names(length + 1));
+    const CHAIN = fc.integer({ min: 1, max: LINK_LIMIT }).chain(chainCases);
 
-    fc.assert(fc.property(CHAIN, (entries) => {
-        const { items, start, goal } = linkChain(entries);
+    fc.assert(fc.property(CHAIN, ([entries, aliases]) => {
+        const { items, start, goal } = linkChain(entries, aliases);
 
         assert.deepEqual(resolveTarget(start, fixture(items)), { path: goal, facts: directory });
     }));
 });
 
 test("one link past the budget is refused, however the chain is named", () => {
-    // Exactly at the boundary: MAX_LINKS links resolve, and one more does not.
-    fc.assert(fc.property(names(MAX_LINKS + 2), (entries) => {
-        const { items, start } = linkChain(entries);
+    fc.assert(fc.property(chainCases(LINK_LIMIT + 1), ([entries, aliases]) => {
+        const { items, start } = linkChain(entries, aliases);
 
         assert.throws(() => resolveTarget(start, fixture(items)), { kind: "tooManyLinks" });
     }));
