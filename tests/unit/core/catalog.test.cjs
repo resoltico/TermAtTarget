@@ -127,3 +127,21 @@ test("production message owners render every declared catalog entry", ({ mock })
         assert.deepEqual([...ids].sort(), Object.keys(catalog[SOURCE_LOCALE]).sort());
     }
 });
+
+function assertCatalogVoice(catalog) {
+    for (const entries of Object.values(catalog)) {
+        for (const [id, text] of Object.entries(entries)) {
+            assert.doesNotMatch(text, /\b(?:cannot|could not|directory)\b|\u2019/iu, id);
+        }
+    }
+}
+
+test("both message catalogs use one catalog voice", () => {
+    const { CATALOG: interfaceCatalog } = require("../../../src/runtime/interface-messages.js");
+
+    assertCatalogVoice(CATALOG);
+    assertCatalogVoice(interfaceCatalog);
+    for (const text of ["cannot", "could not", "directory", "can\u2019t"]) {
+        assert.throws(() => assertCatalogVoice({ en: { example: text } }), { message: "example" });
+    }
+});

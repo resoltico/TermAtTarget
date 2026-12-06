@@ -20,5 +20,5 @@ test("a message needs its exact named parameters", () => {
     assert.throws(() => render("en", "terminalMissing.summary", { terminal: "Ghostty", path: "/x" }),
         /^TypeError: Unused parameter for message terminalMissing.summary$/u);
     assert.equal(render("en", "launchFailed.exit", { terminal: "kitty", path: "/Test", code: 42 }),
-        "kitty could not be opened at /Test (open exit 42). Check that kitty opens on its own.");
+        "kitty couldn't be opened at /Test. The open command exited with status 42. Check that kitty opens on its own.");
 });

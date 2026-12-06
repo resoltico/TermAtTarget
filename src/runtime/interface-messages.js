@@ -20,4 +20,4 @@ function interfaceText(locale, id) {
     return render(locale, id, {}, CATALOG);
 }
 
-module.exports = { interfaceText };
+module.exports = { CATALOG, interfaceText };

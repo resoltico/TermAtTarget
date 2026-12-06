@@ -24,7 +24,6 @@ function reportView(locale) {
             const names = SETTINGS[setting].values.map((value) => valueLabel(locale, setting, value));
 
             return {
-                label: settingLabel(locale, setting),
                 saved: formatSaved(saved, locale),
                 values: new Intl.ListFormat(locale, { type: "disjunction" }).format(names)
             };
