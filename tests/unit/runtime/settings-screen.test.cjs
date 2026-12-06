@@ -32,7 +32,7 @@ const ROWS = [
 test("the list shows each setting with what it is set to, the first one selected", () => {
     const app = lists(1);
 
-    assert.equal(createSettingsScreen(app).pickSetting(ROWS), "folder");
+    assert.equal(createSettingsScreen(app, "en").pickSetting(ROWS), "folder");
     assert.deepEqual(app.asked[0], {
         items: ["Terminal app: Ghostty", "When a folder is selected: Ask each time", "When a Finder alias is selected: Open where it is"],
         options: {
@@ -50,7 +50,7 @@ test("the list shows each setting with what it is set to, the first one selected
 test("a saved value that is not recognised is shown as that, escaped like any name", () => {
     const app = lists();
 
-    createSettingsScreen(app).pickSetting([
+    createSettingsScreen(app, "en").pickSetting([
         { key: "terminal", value: null, saved: "xterm", available: true },
         { key: "folder", value: null, saved: new Date("2026-01-01T00:00:00Z"), available: true },
         { key: "link", value: null, saved: "a\u202Eb", available: true }
@@ -64,7 +64,7 @@ test("a saved value that is not recognised is shown as that, escaped like any na
 
 test("the setting picked last stays selected, and an unknown one selects the first", () => {
     const app = lists(null);
-    const screen = createSettingsScreen(app);
+    const screen = createSettingsScreen(app, "en");
 
     screen.pickSetting(ROWS, "link");
     screen.pickSetting(ROWS, "nothing");
@@ -76,18 +76,18 @@ test("the setting picked last stays selected, and an unknown one selects the fir
 test("a terminal app that is not installed says so in its row", () => {
     const app = lists(null);
 
-    createSettingsScreen(app).pickSetting([{ ...ROWS[0], value: "iterm2", saved: "iterm2", available: false }, ...ROWS.slice(1)]);
+    createSettingsScreen(app, "en").pickSetting([{ ...ROWS[0], value: "iterm2", saved: "iterm2", available: false }, ...ROWS.slice(1)]);
     assert.equal(app.asked[0].items[0], "Terminal app: iTerm2 (not installed)");
 });
 
 test("Done is no setting", () => {
-    assert.equal(createSettingsScreen(lists(null)).pickSetting(ROWS), null);
+    assert.equal(createSettingsScreen(lists(null), "en").pickSetting(ROWS), null);
 });
 
 test("a setting's values are listed in its words, the current one selected", () => {
     const app = lists(2);
 
-    assert.equal(createSettingsScreen(app).pickValue("folder", ["ask", "inside", "parent"], "inside"), "parent");
+    assert.equal(createSettingsScreen(app, "en").pickValue("folder", ["ask", "inside", "parent"], "inside"), "parent");
     assert.deepEqual(app.asked[0], {
         items: ["Ask each time", "Open inside", "Open in parent"],
         options: {
@@ -105,12 +105,12 @@ test("a setting's values are listed in its words, the current one selected", () 
 test("terminal apps are listed by name, and a link's values in a link's words", () => {
     const terminal = lists(1);
     const link = lists(0);
-    const screen = createSettingsScreen(terminal);
+    const screen = createSettingsScreen(terminal, "en");
 
     assert.equal(screen.pickValue("terminal", ["terminal", "ghostty"], "terminal"), "ghostty");
     assert.deepEqual(terminal.asked[0].items, ["Terminal", "Ghostty"]);
     assert.equal(terminal.asked[0].options.withPrompt, "Open folders in:");
-    assert.equal(createSettingsScreen(link).pickValue("link", ["ask", "follow", "stay"], "ask"), "ask");
+    assert.equal(createSettingsScreen(link, "en").pickValue("link", ["ask", "follow", "stay"], "ask"), "ask");
     assert.deepEqual(link.asked[0].items, ["Ask each time", "Follow the alias", "Open where it is"]);
     assert.equal(link.asked[0].options.withPrompt, "When a Finder alias is selected:");
 });
@@ -118,18 +118,18 @@ test("terminal apps are listed by name, and a link's values in a link's words", 
 test("with no current value among those offered, nothing is selected", () => {
     const app = lists(0);
 
-    createSettingsScreen(app).pickValue("terminal", ["terminal"], "ghostty");
-    createSettingsScreen(app).pickValue("link", ["ask", "follow", "stay"], null);
+    createSettingsScreen(app, "en").pickValue("terminal", ["terminal"], "ghostty");
+    createSettingsScreen(app, "en").pickValue("link", ["ask", "follow", "stay"], null);
     assert.deepEqual(app.asked.map(({ options }) => options.defaultItems), [[], []]);
 });
 
 test("Back is no value", () => {
-    assert.equal(createSettingsScreen(lists(null)).pickValue("folder", ["ask"], "ask"), null);
+    assert.equal(createSettingsScreen(lists(null), "en").pickValue("folder", ["ask"], "ask"), null);
 });
 
 test("duplicate labels fault before a setting or value list opens", () => {
     const app = lists();
-    const screen = createSettingsScreen(app);
+    const screen = createSettingsScreen(app, "en");
     const unrecognised = { key: "folder", value: null, saved: "???", available: true };
 
     assert.throws(() => screen.pickSetting([unrecognised, { ...unrecognised }]), { kind: "duplicateLabels", params: {} });

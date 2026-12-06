@@ -47,6 +47,7 @@ function nativeFailure(bridge, operation, path, error) {
 }
 
 const FILE_READ_NOT_FOUND = 260;
+const FILE_READ_NO_PERMISSION = 257;
 
 function isCocoaError({ params }, code) {
     return params.domain === "NSCocoaErrorDomain" && params.code === code;
@@ -56,7 +57,11 @@ function isCocoaError({ params }, code) {
 function filesystemFailure(bridge, operation, path, error) {
     const failure = nativeFailure(bridge, operation, path, error);
 
-    return isCocoaError(failure, FILE_READ_NOT_FOUND) ? fault("fileMissing", failure.params) : failure;
+    if (isCocoaError(failure, FILE_READ_NOT_FOUND)) {
+        return fault("fileMissing", failure.params);
+    }
+    // macOS 27.2.1, 2026-12-06: attributes below an unsearchable folder return Cocoa 257.
+    return isCocoaError(failure, FILE_READ_NO_PERMISSION) ? fault("permissionDenied", failure.params) : failure;
 }
 
 /*

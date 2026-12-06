@@ -114,8 +114,8 @@ test("a resource value is read as a boolean, through its own out-parameter", () 
     assert.equal(made.length, 2, "one for the value and one for the error");
 });
 
-test("permission denial and the same code from another domain remain native faults", () => {
-    for (const [domain, code] of [["NSCocoaErrorDomain", "257"], ["TestDomain", "260"]]) {
+test("only a Cocoa permission denial is classified", () => {
+    for (const [domain, code, kind] of [["NSCocoaErrorDomain", "257", "permissionDenied"], ["TestDomain", "257", "native"], ["TestDomain", "260", "native"]]) {
         const { bridge } = fakeFoundation();
         bridge.ns.NSFileManager.defaultManager.attributesOfItemAtPathError = (path, out) => {
             Object.assign(out, nativeError("synthetic failure", code), { domain: box(domain) });
@@ -123,7 +123,7 @@ test("permission denial and the same code from another domain remain native faul
         };
 
         assert.throws(() => inspect(bridge, "/entry"), {
-            kind: "native", params: { operation: "inspect", path: "/entry", domain, code: Number(code), description: "synthetic failure" }
+            kind, params: { operation: "inspect", path: "/entry", domain, code: Number(code), description: "synthetic failure" }
         });
     }
 });

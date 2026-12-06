@@ -1,5 +1,6 @@
 "use strict";
 
+const { interfaceText } = require("./interface-messages.js");
 const { cancelled, fault } = require("../core/outcomes.js");
 
 /*
@@ -14,8 +15,6 @@ const { cancelled, fault } = require("../core/outcomes.js");
  * menus blocked the action without displaying a window.
  */
 
-const TITLE = "Term At Target";
-const CANCEL = "Cancel";
 const USER_CANCELLED = -128;
 
 function answered(action) {
@@ -35,13 +34,14 @@ function answered(action) {
  * as the default, on the right, so Return takes it and Esc cancels. Three is
  * as many buttons as Standard Additions allows.
  */
-function ask(app, text, answers) {
+function ask(app, locale, text, answers) {
+    const cancel = interfaceText(locale, "dialog.cancel");
     const offered = answers.other === undefined ? [answers.usual] : [answers.other, answers.usual];
     const answer = answered(() => app.displayDialog(text, {
-        withTitle: TITLE,
-        buttons: [CANCEL, ...offered],
+        withTitle: interfaceText(locale, "dialog.title"),
+        buttons: [cancel, ...offered],
         defaultButton: answers.usual,
-        cancelButton: CANCEL
+        cancelButton: cancel
     }));
 
     if (answer === null || typeof answer !== "object" || !offered.includes(answer.buttonReturned)) {
@@ -75,12 +75,13 @@ function pick(app, items, options) {
 }
 
 // An alert saying what went wrong, which OK dismisses: there is nothing to decide.
-function alert(app, summary, message) {
-    app.displayAlert(summary, { message, as: "warning", buttons: ["OK"], defaultButton: "OK" });
+function alert(app, locale, summary, message) {
+    const ok = interfaceText(locale, "dialog.ok");
+    app.displayAlert(summary, { message, as: "warning", buttons: [ok], defaultButton: ok });
 }
 
 function chooseFolder(app, prompt) {
     return answered(() => app.chooseFolder({ withPrompt: prompt, multipleSelectionsAllowed: false }));
 }
 
-module.exports = { TITLE, ask, pick, alert, chooseFolder };
+module.exports = { ask, pick, alert, chooseFolder };

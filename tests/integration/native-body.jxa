@@ -43,6 +43,11 @@ function run(argv) {
     if (mode === "supervise") {
         return JSON.stringify(superviseMode(bridge, files, base));
     }
+    if (mode === "present-setting") {
+        return JSON.stringify(__TermAtTarget.failureReport("en", __TermAtTarget.refuse("settingUnrecognised", {
+            setting: "folder", saved: "ASK"
+        })));
+    }
     if (mode === "present") {
         return JSON.stringify(presentMode(JSON.parse(argv[2])));
     }
@@ -99,7 +104,7 @@ function run(argv) {
         return error.kind === "fileMissing" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 260;
     }, "missing-item-classified-from-the-native-domain-and-code");
     fails(function () { host.files.inspect(base + "/locked/child.txt"); }, function (error) {
-        return error.kind === "native" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 257;
+        return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 257;
     }, "permission-denial-stays-distinct-from-a-missing-item");
     fails(function () { __TermAtTarget.validateDirectory(base + "/file.txt", host.files); }, kindIs("destinationGone"), "non-directory-launch-destination-rejected");
     fails(function () { __TermAtTarget.validateDirectory(base + "/locked", host.files); }, kindIs("destinationNotEnterable"), "a-folder-that-cannot-be-entered-is-refused");

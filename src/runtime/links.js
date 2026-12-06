@@ -1,7 +1,7 @@
 "use strict";
 
 const { refuse, fault, NATIVE_OPERATIONS } = require("../core/outcomes.js");
-const { isNil, fileManager, nativeFailure, filesystemFailure, isCocoaError } = require("./bridge.js");
+const { isNil, fileManager, filesystemFailure, isCocoaError } = require("./bridge.js");
 
 /*
  * Where Finder aliases and symbolic links point, and whether a destination is
@@ -31,7 +31,7 @@ function resolveAlias(bridge, path) {
     );
 
     if (isNil(url)) {
-        const failure = nativeFailure(bridge, NATIVE_OPERATIONS.RESOLVE_ALIAS, path, error);
+        const failure = filesystemFailure(bridge, NATIVE_OPERATIONS.RESOLVE_ALIAS, path, error);
 
         throw isCocoaError(failure, ALIAS_TARGET_NOT_FOUND) ? fault("aliasUnresolved", failure.params) : failure;
     }

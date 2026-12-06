@@ -25,10 +25,10 @@ function standardAdditions(pick = -1) {
 // The filesystem's answers the questions need: whether a folder is a package,
 // and the person's home folder.
 const files = (packages = [], home = "/Users/you") => ({ isPackage: (path) => packages.includes(path), home: () => home });
-const start = (app, reason, terminal = "Terminal") => createQuestions(app).ask(startQuestion(terminal, reason));
+const start = (app, reason, terminal = "Terminal") => createQuestions(app, "en").ask(startQuestion(terminal, reason));
 const folder = (app, path, via, { terminal = "Terminal", packages = [] } = {}) =>
-    createQuestions(app).ask(folderQuestion(path, via, terminal, files(packages)));
-const link = (app, path, via, terminal = "Terminal") => createQuestions(app).ask(linkQuestion(path, via, terminal, files()));
+    createQuestions(app, "en").ask(folderQuestion(path, via, terminal, files(packages)));
+const link = (app, path, via, terminal = "Terminal") => createQuestions(app, "en").ask(linkQuestion(path, via, terminal, files()));
 
 test("a run given nothing offers a folder to choose, or the settings", () => {
     const app = standardAdditions();
@@ -67,7 +67,7 @@ test("an unrecognised setting is said, without naming an app that is not known",
 test("choosing a folder asks for exactly one, in the app's words, and returns what was chosen", () => {
     const app = standardAdditions();
 
-    assert.deepEqual(createQuestions(app).chooseFolder("Ghostty"), { path: "/chosen" });
+    assert.deepEqual(createQuestions(app, "en").chooseFolder("Ghostty"), { path: "/chosen" });
     assert.deepEqual(app.asked[0].options, { withPrompt: "Choose a folder to open in Ghostty:", multipleSelectionsAllowed: false });
 });
 
@@ -139,7 +139,7 @@ test("a name that could mislead is shown quoted and escaped, never as layout", (
 test("a question with more than two answers faults before opening a dialog", () => {
     const app = standardAdditions();
 
-    assert.throws(() => createQuestions(app).ask({ id: "folder", answers: ["parent", "inside", "settings"], usual: "inside" }),
+    assert.throws(() => createQuestions(app, "en").ask({ id: "folder", answers: ["parent", "inside", "settings"], usual: "inside" }),
         { kind: "tooManyAnswers", params: { question: "folder" } });
     assert.deepEqual(app.asked, []);
 });

@@ -3,10 +3,12 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createFailureReport } = require("../../../src/runtime/failure-report.js");
-const { failureReport } = require("../../../src/core/failure-report.js");
-const { REFUSALS, FAULTS, NATIVE_OPERATIONS, refuse, fault } = require("../../../src/core/outcomes.js");
-const { CATALOG, SOURCE_LOCALE } = require("../../../src/core/messages.js");
+const { failureReport: renderReport } = require("../../../src/core/failure-report.js");
+const { NATIVE_OPERATIONS, refuse, fault } = require("../../../src/core/outcomes.js");
+const { OUTCOMES } = require("../../../src/core/outcome-definitions.js");
+const { CATALOG, SOURCE_LOCALE, render } = require("../../../src/core/messages.js");
 
+const failureReport = (error) => renderReport("en", error);
 const GENERAL = "Term At Target couldn't finish";
 const HINT = "Run Term At Target with nothing selected to change its settings.";
 const DETAILS = {
@@ -16,7 +18,7 @@ const DETAILS = {
 function reported(error) {
     const seen = [];
 
-    createFailureReport({ displayAlert: (summary, options) => seen.push([summary, options.message]) })(error);
+    createFailureReport({ displayAlert: (summary, options) => seen.push([summary, options.message]) }, "en")(error);
     return seen;
 }
 
@@ -56,11 +58,11 @@ test("the settings hint and parent remedy follow the declared remedies", () => {
     });
     assert.deepEqual(report(false), { heading: "kitty can't open this folder", message: `${base} ${HINT}` });
     assert.deepEqual(failureReport(refuse("settingUnrecognised", { setting: "link", saved: "unknown" })), {
-        heading: "The link setting isn't recognised",
-        message: `The saved link setting, "unknown", is not one of ask, follow, stay. ${HINT}`
+        heading: "The saved value of “When a Finder alias is selected” isn't recognised",
+        message: `The saved value of “When a Finder alias is selected”, "unknown", isn't one of Ask each time, Follow the alias, or Open where it is. ${HINT}`
     });
     assert.equal(failureReport(refuse("settingUnrecognised", { setting: "link", saved: 123 })).message,
-        `The saved link setting, 123, is not one of ask, follow, stay. ${HINT}`);
+        `The saved value of “When a Finder alias is selected”, 123, isn't one of Ask each time, Follow the alias, or Open where it is. ${HINT}`);
 });
 
 test("a relative path alert asks for an absolute replacement", () => {
@@ -75,14 +77,13 @@ test("native faults keep their specific operation and present path text safely",
 
     assert.deepEqual(failureReport(fault("native", details)), {
         heading: GENERAL,
-        message: 'macOS could not inspect "/a\\u{202E}txt". macOS reported "Bad \\u{202E}txt" (TestDomain, code 3).'
+        message: 'macOS could not inspect "/a\\u{202E}txt".\n\nDetails from macOS: "Bad \\u{202E}txt" (TestDomain 3).'
     });
     assert.deepEqual(failureReport(fault("native", { ...DETAILS, description: null, domain: null, code: null })),
-        { heading: GENERAL, message: "macOS could not inspect /x. macOS did not provide further details." });
+        { heading: GENERAL, message: "macOS could not inspect /x.\n\nmacOS did not provide further details." });
     assert.deepEqual(failureReport(refuse("aliasTargetMissing", { native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: true })), {
         heading: "The alias's original can't be found",
-        message: "macOS could not resolve the alias target for /x. macOS reported Folder missing (TestDomain, code 3). " +
-            "Set Finder aliases to Open where it is in the settings to open the folder containing the alias. " +
+        message: "Set Finder aliases to Open where it is in the settings to open the folder containing the alias. " +
             `Run Term At Target again and choose Open Where It Is to open the folder containing the link. ${HINT}`
     });
 });
@@ -99,43 +100,55 @@ test("a pending launch reports deadline, lost observation, and cleanup separatel
         `${start} The status of open could not be read. Lost. open was told to stop, but may still be running. Stopping open also failed. Gone.`);
 });
 
-function messageIds(kinds, construct, paramsFor) {
-    return Object.entries(kinds).flatMap(([kind, names]) => {
-        const { heading, message } = failureReport(construct(kind, paramsFor(names)));
-
-        assert.ok(heading.trim(), kind);
-        assert.ok(message.trim(), kind);
-        if (construct === refuse) {
-            return [`${kind}.summary`, `${kind}.message`];
+function checkDeclarations(view, sample, variants) {
+    for (const [kind, declaration] of Object.entries(OUTCOMES)) {
+        const { category, parameters, heading, body, remedies } = declaration;
+        const construct = category === "refusal" ? refuse : fault;
+        const params = Object.fromEntries(parameters.map((name) => [name, sample[name]]));
+        assert.ok(failureReport(construct(kind, params)).message.trim(), kind);
+        for (const variant of variants) {
+            assert.ok(heading(view, variant).trim(), kind);
+            assert.ok(body(view, variant).trim(), kind);
+            for (const remedy of remedies) {
+                remedy(view, variant);
+            }
         }
-
-        return ["fileMissing", "aliasUnresolved"].includes(kind) ? [] : [`${kind}.message`];
-    });
+    }
 }
 
-test("every declared outcome has words and every catalog entry has a consumer", () => {
-    const sample = {
-        ...DETAILS, native: DETAILS, terminal: "terminal", setting: "folder", saved: "bad", status: 1,
-        question: "start", stayOffered: true, parentOfferedAndUsable: true, cause: null, stopped: true, pid: null, cleanup: []
-    };
-    const paramsFor = (names) => Object.fromEntries(names.map((name) => [name, sample[name]]));
-    const expected = [
-        "saved.date", "saved.opaque", "native.noDetails", "terminalReadsVariables.parent", "rerunWithLinkLocation",
-        "start.ready", "start.missing", "start.unrecognised", "chooseFolder.prompt",
+test("every declared outcome names real catalog messages and the catalog has no unused entries", () => {
+    const ids = new Set([
+        "saved.date", "saved.opaque", "start.ready", "start.missing", "start.unrecognised", "chooseFolder.prompt",
         "folder.question", "folder.folder", "folder.package", "folder.via.alias", "folder.via.symlink", "link.alias", "link.symlink",
         ...["settings", "choose", "inside", "parent", "stay", "follow.alias", "follow.symlink"].map((name) => `answer.${name}.action`),
         ...["inside", "parent", "stay", "follow", "ask"].map((name) => `answer.${name}.option`),
         ...["terminal", "folder", "link"].flatMap((name) => [`settings.${name}.label`, `settings.${name}.prompt`]),
-        "failure.heading", "settings.changeHint", "settings.row", "settings.unrecognised", "settings.notInstalled",
-        ...["deadline", "lost", "unstopped", "pid", "cleanup"].map((name) => `launchUnconfirmed.${name}`),
-        ...Object.values(NATIVE_OPERATIONS).map((operation) => `native.${operation}.message`)
+        "settings.row", "settings.unrecognised", "settings.notInstalled"
+    ]);
+    const view = {
+        say(id, params) {
+            ids.add(id);
+            return render("en", id, params);
+        },
+        path: (path) => path, name: (name) => name, externalDetail: String,
+        answer: (name) => name,
+        settingLabel: (name) => name,
+        valueLabel: (key, value) => value,
+        settingDetails: () => ({ label: "Label", saved: '"x"', values: "Yes or No" })
+    };
+    const sample = {
+        ...DETAILS, native: DETAILS, domain: "test", terminal: "terminal", setting: "folder", saved: "bad",
+        status: 1, question: "start", stayOffered: true, parentOfferedAndUsable: true, cause: null, stopped: true, pid: null, cleanup: []
+    };
+    const variants = [
+        sample, { ...sample, native: { ...DETAILS, path: "/target" } },
+        { ...sample, stopped: false, pid: 12 }, { ...sample, stopped: false, cause: { failure: "Lost" }, cleanup: ["Failed"] },
+        ...Object.values(NATIVE_OPERATIONS).map((operation) => ({ ...sample, operation, description: null }))
     ];
 
-    const refusalIds = messageIds(REFUSALS, refuse, paramsFor);
-    const faultIds = messageIds(FAULTS, fault, paramsFor);
+    checkDeclarations(view, sample, variants);
 
-    assert.deepEqual(Object.keys(CATALOG[SOURCE_LOCALE]).sort(), [...expected, ...refusalIds, ...faultIds].sort());
-    assert.ok(Object.values(CATALOG[SOURCE_LOCALE]).every((message) => message.trim().length > 0));
+    assert.deepEqual([...ids].sort(), Object.keys(CATALOG[SOURCE_LOCALE]).sort());
 });
 
 test("a fixed alias uses Settings and an offered link button requires a rerun", () => {
@@ -150,19 +163,20 @@ test("a fixed alias uses Settings and an offered link button requires a rerun", 
     assert.doesNotMatch(typed(false).message, /choose Open Where It Is/iu);
 });
 
-test("missing-file recovery identifies the user’s item and retains the native details", () => {
+test("missing-file recovery identifies the item and only the link target differs", () => {
     const native = { ...DETAILS, path: "/target", code: 260 };
 
     for (const [kind, heading, recovery, extra] of [
-        ["selectionMissing", "The selected item is gone", "Select an existing item", {}],
+        ["selectionMissing", "The selected item can't be found", "Select an existing item", {}],
         ["linkTargetMissing", "The link target is missing", "Select the link’s containing folder", { stayOffered: false }],
-        ["destinationMissing", "The destination is gone", "Choose an existing folder", {}]
+        ["destinationMissing", "The destination can't be found", "Choose an existing folder", {}]
     ]) {
         const report = failureReport(refuse(kind, { path: "/received", native, ...extra }));
 
         assert.equal(report.heading, heading);
         assert.ok(report.message.includes("/received"), report.message);
         assert.ok(report.message.includes(recovery), report.message);
-        assert.ok(report.message.includes("macOS could not inspect /target. macOS reported Folder missing (TestDomain, code 260)."));
+        assert.doesNotMatch(report.message, /Details from macOS|Folder missing/u);
+        assert.equal(report.message.includes("/target"), kind === "linkTargetMissing");
     }
 });

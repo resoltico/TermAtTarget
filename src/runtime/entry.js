@@ -1,6 +1,7 @@
 "use strict";
 
 const { readSelection } = require("./shortcuts-input.js");
+const { failureReport } = require("../core/failure-report.js");
 const { execute } = require("../core/workflow.js");
 const { createMacHost } = require("./host.js");
 
@@ -16,10 +17,20 @@ function finish(outcome) {
     }
 }
 
+function shortcutError(locale, error) {
+    try {
+        const { heading, message } = failureReport(locale, error);
+
+        return new Error(`${heading}\n\n${message}`);
+    } catch {
+        return error;
+    }
+}
+
 /*
  * A run that fails is told in an alert and then ends, so Shortcuts has
  * nothing more to say about it. If the alert cannot be shown, the failure is
- * thrown as itself, for Shortcuts to show instead.
+ * rendered as text for Shortcuts to show instead.
  */
 function run(input) {
     const host = createMacHost();
@@ -30,7 +41,7 @@ function run(input) {
         try {
             host.report(error);
         } catch {
-            throw error;
+            throw shortcutError(host.locale, error);
         }
     }
 

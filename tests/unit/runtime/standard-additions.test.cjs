@@ -22,7 +22,7 @@ const throwing = (failure) => {
 };
 const userCancelled = () => Object.assign(new Error("User canceled."), { errorNumber: -128 });
 const QUESTIONS = [
-    (app) => ask(app, "text", ANSWERS),
+    (app) => ask(app, "en", "text", ANSWERS),
     (app) => pick(app, ["a"], {}),
     (app) => chooseFolder(app, "prompt")
 ];
@@ -44,8 +44,8 @@ test("anything else thrown passes through as itself, however close to a cancel i
 });
 
 test("a dialog's answer is one of the two buttons offered besides Cancel", () => {
-    assert.equal(ask(answering({ buttonReturned: "Open Inside" }), "text", ANSWERS), "Open Inside");
-    assert.equal(ask(answering({ buttonReturned: "Open in Parent" }), "text", ANSWERS), "Open in Parent");
+    assert.equal(ask(answering({ buttonReturned: "Open Inside" }), "en", "text", ANSWERS), "Open Inside");
+    assert.equal(ask(answering({ buttonReturned: "Open in Parent" }), "en", "text", ANSWERS), "Open in Parent");
 });
 
 test("a dialog answer that is not one of the buttons offered is refused", () => {
@@ -56,7 +56,7 @@ test("a dialog answer that is not one of the buttons offered is refused", () => 
     ];
 
     for (const answer of malformed) {
-        assert.throws(() => ask(answering(answer), "text", ANSWERS), { kind: "invalidAnswer", params: { question: "dialog" } }, JSON.stringify(answer));
+        assert.throws(() => ask(answering(answer), "en", "text", ANSWERS), { kind: "invalidAnswer", params: { question: "dialog" } }, JSON.stringify(answer));
     }
 });
 
@@ -100,6 +100,6 @@ test("choosing a folder asks for one, and returns what was chosen", () => {
 test("an alert says what went wrong, with OK as its only answer", () => {
     const seen = [];
 
-    alert({ displayAlert: (...args) => seen.push(args) }, "Heading", "Detail.");
+    alert({ displayAlert: (...args) => seen.push(args) }, "en", "Heading", "Detail.");
     assert.deepEqual(seen, [["Heading", { message: "Detail.", as: "warning", buttons: ["OK"], defaultButton: "OK" }]]);
 });

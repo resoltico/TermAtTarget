@@ -1,7 +1,7 @@
 "use strict";
 
 const { selectedPath } = require("./paths.js");
-const { isCancellation, isRefusal, refuse, withMissingFile } = require("./outcomes.js");
+const { isCancellation, isFault, isRefusal, refuse, withMissingFile } = require("./outcomes.js");
 const { askAnswer, startQuestion } = require("./questions.js");
 const { validateDirectory } = require("./resolve.js");
 const { destination } = require("./plan.js");
@@ -104,6 +104,10 @@ function execute(input, host) {
     } catch (error) {
         if (isCancellation(error)) {
             return { kind: "cancelled" };
+        }
+
+        if (isFault(error) && error.kind === "permissionDenied") {
+            return { kind: "refused", refusal: refuse("locationUnreadable", { path: error.params.path }) };
         }
 
         if (isRefusal(error)) {

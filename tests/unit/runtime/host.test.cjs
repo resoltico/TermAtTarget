@@ -33,7 +33,8 @@ test("Foundation and AppKit are imported, and the questions get Standard Additio
 
 test("the host has every port the core asks through, each with what the core calls", () => {
     inWorld((host) => {
-        assert.deepEqual(Object.keys(host), ["files", "preferences", "terminals", "ask", "chooseFolder", "settingsScreen", "report"]);
+        assert.deepEqual(Object.keys(host), ["files", "locale", "preferences", "terminals", "ask", "chooseFolder", "settingsScreen", "report"]);
+        assert.equal(host.locale, "en");
         for (const name of ["ask", "chooseFolder", "report"]) {
             assert.equal(typeof host[name], "function", name);
         }

@@ -20,6 +20,13 @@ function checkExpected(invoke) {
     }
 }
 
+function checkSettingOptions(invoke) {
+    if (!invoke("present-setting").message.includes("Ask each time, Open inside, or Open in parent.")) {
+        throw new Error("osascript did not render the saved setting with a disjunctive label list.");
+    }
+    console.log("PASS: osascript formats the setting options as a disjunctive list.");
+}
+
 export function checkPresentation(invoke) {
     const native = invoke("present", JSON.stringify(NAMES));
     const node = NAMES.map(presentName);
@@ -31,6 +38,7 @@ export function checkPresentation(invoke) {
 
     console.log(`PASS: ${NAMES.length} names presented identically by osascript's engine and Node's.`);
 
+    checkSettingOptions(invoke);
     checkExpected(invoke);
     console.log(`PASS: ${EXPECTED.length} names match the expected display in each engine.`);
 

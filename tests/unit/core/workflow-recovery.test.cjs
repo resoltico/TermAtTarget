@@ -140,3 +140,10 @@ test("a permission fault or an unexpected error during link following keeps its 
         assert.equal(calls(io).includes("launch"), false);
     }
 });
+
+test("a classified filesystem permission denial becomes a location refusal without launching", () => {
+    const io = missingSelectionIO(fault("permissionDenied", { ...native(NO_TARGET), code: 257 }));
+
+    assertRefused(execute(NO_TARGET, hostFor(io)), "locationUnreadable", { path: NO_TARGET });
+    assert.equal(calls(io).includes("launch"), false);
+});

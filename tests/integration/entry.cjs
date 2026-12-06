@@ -2,6 +2,8 @@
 
 const { validateDirectory } = require("../../src/core/resolve.js");
 const { readSelection } = require("../../src/runtime/shortcuts-input.js");
+const { failureReport } = require("../../src/core/failure-report.js");
+const { refuse } = require("../../src/core/outcomes.js");
 const { execute } = require("../../src/core/workflow.js");
 const { presentName } = require("../../src/core/present.js");
 const { createMacHost } = require("../../src/runtime/host.js");
@@ -12,5 +14,5 @@ const { createFailureReport } = require("../../src/runtime/failure-report.js");
 const { supervise } = require("../../src/runtime/supervise.js");
 
 module.exports = {
-    execute, readSelection, validateDirectory, presentName, createMacHost, createFoundation, createPreferences, createQuestions, createFailureReport, supervise
+    failureReport, refuse, execute, readSelection, validateDirectory, presentName, createMacHost, createFoundation, createPreferences, createQuestions, createFailureReport, supervise
 };

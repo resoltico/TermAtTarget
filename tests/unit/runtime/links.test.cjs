@@ -57,10 +57,10 @@ test("search permission is checked on the spelling it is given", () => {
     assert.deepEqual(calls.at(-1), ["searchable", "/locked"]);
 });
 
-test("an alias resolution permission failure keeps its native fault", () => {
+test("an alias resolution permission failure uses the filesystem classification", () => {
     const { bridge } = fakeFoundation({ "/alias": { targetError: true, targetErrorCode: "257" } });
 
     assert.throws(() => resolveAlias(bridge, "/alias"), {
-        kind: "native", params: { operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 257, description: "target error" }
+        kind: "permissionDenied", params: { operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 257, description: "target error" }
     });
 });

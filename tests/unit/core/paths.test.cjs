@@ -95,8 +95,8 @@ test("a remote host, a query or a fragment is refused", () => {
 });
 
 test("a URL that is not of the file:// form is refused", () => {
-    for (const value of ["file:/work", "file:work", "file://", "https://example.com/x"]) {
-        assert.throws(() => decodeFileURL(value), NOT_LOCAL, value);
+    for (const value of ["file:/work", "file:work", "file://", "file://localhost", "https://example.com/x"]) {
+        assert.throws(() => decodeFileURL(value), { kind: "pathBadEncoding", params: {} }, value);
     }
 });
 
@@ -129,8 +129,8 @@ test("what a URL decodes to is held to the same rules as a path", () => {
 test("only text that starts as a file URL is read as one", () => {
     // A folder may be named "file:x"; a path through it is a path.
     assert.equal(absolutePath("/a/file:b/c"), "/a/file:b/c");
-    assert.throws(() => decodeFileURL("xfile:///a"), NOT_LOCAL);
-    assert.throws(() => decodeFileURL("/x/file:///a"), NOT_LOCAL);
+    assert.throws(() => decodeFileURL("xfile:///a"), { kind: "pathBadEncoding", params: {} });
+    assert.throws(() => decodeFileURL("/x/file:///a"), { kind: "pathBadEncoding", params: {} });
 });
 
 /*

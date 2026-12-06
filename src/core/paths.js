@@ -33,18 +33,31 @@ function checkPathText(text) {
     return text;
 }
 
-function decodeFileURL(text) {
-    const match = /^file:\/\/(?<host>[^/]*)(?<path>\/[^?#]*)$/iu.exec(text);
-    if (!match || (match.groups.host !== "" && match.groups.host.toLowerCase() !== "localhost")) {
+function fileURLPath(text) {
+    const match = /^file:\/\/(?<host>[^/?#]*)(?<path>\/[^?#]*)?(?<suffix>[?#][\s\S]*)?$/iu.exec(text);
+    if (!match) {
+        throw refuse("pathBadEncoding");
+    }
+    const { host, path, suffix } = match.groups;
+    if (suffix !== undefined || (host !== "" && host.toLowerCase() !== "localhost")) {
         throw refuse("pathNotLocalURL");
     }
+    if (path === undefined) {
+        throw refuse("pathBadEncoding");
+    }
+    return path;
+}
+
+function decodeFileURL(text) {
+    const path = fileURLPath(text);
+
     // Encoded '/' is not a filename character on POSIX. Reject it rather than
     // turning an encoded filename component into a different directory tree.
-    if (/%2f/iu.test(match.groups.path)) {
+    if (/%2f/iu.test(path)) {
         throw refuse("pathEncodedSeparator");
     }
     try {
-        return decodeURIComponent(match.groups.path);
+        return decodeURIComponent(path);
     } catch {
         throw refuse("pathBadEncoding");
     }
