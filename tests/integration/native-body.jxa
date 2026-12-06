@@ -11,13 +11,35 @@ function run(argv) {
     function insist(condition, label) {
         if (!condition) { throw new Error("Native assertion failed: " + label); }
     }
-    function makeAlias(target, name) {
-        const error = $();
+    function bookmarkFor(target) {
         const data = $.NSURL.fileURLWithPath(target).bookmarkDataWithOptionsIncludingResourceValuesForKeysRelativeToURLError(
-            $.NSURLBookmarkCreationSuitableForBookmarkFile, $(), $(), error
+            $.NSURLBookmarkCreationSuitableForBookmarkFile, $(), $(), $()
         );
         insist(!data.isNil(), "bookmark creation");
-        insist($.NSURL.writeBookmarkDataToURLOptionsError(data, $.NSURL.fileURLWithPath(name), 0, error), "alias file writing");
+        return data;
+    }
+    function writeAlias(data, name) {
+        insist($.NSURL.writeBookmarkDataToURLOptionsError(data, $.NSURL.fileURLWithPath(name), 0, $()), "alias file writing");
+    }
+    function makeAlias(target, name) {
+        writeAlias(bookmarkFor(target), name);
+    }
+    function makeAliasChains() {
+        // Create the targets before calculating the alias bookmarks. Creating
+        // both bookmarks first lets the cycle replace two existing files.
+        let target = base + "/folder";
+        for (let hop = 33; hop > 0; hop -= 1) {
+            const alias = base + "/alias-hop-" + hop;
+            makeAlias(target, alias);
+            target = alias;
+        }
+        const first = base + "/alias-cycle-a";
+        const second = base + "/alias-cycle-b";
+        const toFirst = bookmarkFor(first);
+        const toSecond = bookmarkFor(second);
+        writeAlias(toSecond, first);
+        writeAlias(toFirst, second);
+        makeAlias(base + "/relative-link", base + "/alias-to-symlink");
     }
     if (mode === "alias") {
         makeAlias(argv[2], argv[3]);
@@ -71,6 +93,7 @@ function run(argv) {
     function kindIs(kind) {
         return function (error) { return error.kind === kind; };
     }
+    makeAliasChains();
     makeAlias(base + "/folder", base + "/folder-alias");
     insist($.NSFileManager.defaultManager.createSymbolicLinkAtPathWithDestinationPathError(base + "/link-to-file", "file.txt", $()), "link to a file fixture");
     insist($.NSFileManager.defaultManager.createSymbolicLinkAtPathWithDestinationPathError(base + "/link-to-alias", "folder-alias", $()), "link to an alias fixture");
@@ -100,6 +123,10 @@ function run(argv) {
     }
     record(host.files.readLink(base + "/relative-link") === "folder", "relative-link-content-preserved");
     record(host.files.resolveAlias(base + "/folder-alias") === base + "/folder", "alias-target-resolution");
+    record(host.files.resolveAlias(base + "/alias-hop-1") === base + "/alias-hop-2", "alias-resolves-one-hop");
+    record(host.files.resolveAlias(base + "/alias-to-symlink") === base + "/relative-link", "alias-to-symlink-resolves-one-hop");
+    record(host.files.resolveAlias(base + "/alias-cycle-a") === base + "/alias-cycle-b" &&
+        host.files.resolveAlias(base + "/alias-cycle-b") === base + "/alias-cycle-a", "real-alias-cycle-fixture");
     fails(function () { host.files.resolveAlias(base + "/broken-alias"); }, kindIs("aliasUnresolved"), "broken-target-reported-as-an-error");
     fails(function () { host.files.inspect(base + "/missing"); }, function (error) {
         return error.kind === "fileMissing" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 260;
@@ -155,6 +182,11 @@ function run(argv) {
     check([mixedWithin + "/last-absolute"], "inside", "follow", base + "/folder", "32-mixed-absolute-opens");
     check([mixedWithin + "/last-relative"], "inside", "follow", base + "/folder", "32-mixed-relative-opens");
     check([mixedOver + "/last-absolute"], "inside", "stay", mixedOver, "mixed-stay-keeps-prefix-spelling");
+    check([base + "/alias-hop-2"], "inside", "follow", base + "/folder", "32-alias-hops-open");
+    check([base + "/step/alias-hop-3"], "inside", "follow", base + "/folder", "one-symlink-and-31-aliases-open");
+    check([mixedWithin + "/alias-hop-33"], "inside", "follow", base + "/folder", "31-symlinks-and-one-alias-open");
+    check([base + "/alias-to-symlink"], "inside", "follow", base + "/folder", "alias-and-symlink-open");
+    check([base + "/alias-cycle-a"], "inside", "stay", base, "real-alias-cycle-stay-opens-the-parent");
     const count = opened.length;
     const configured = planned("inside", "follow");
     function refused(input, configured, kind, label, expectedPath) {
@@ -174,16 +206,10 @@ function run(argv) {
     refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
     refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
 
-    // On macOS 27.2.1 (2026-12-06), mutual Finder bookmarks return Cocoa 260
-    // with empty userInfo before yielding a hop. Keep the two native alias
-    // classifications and supply the cyclic hops at the resolver port.
-    const cyclicAlias = planned("inside", "follow");
-    cyclicAlias.files = Object.assign({}, cyclicAlias.files, {
-        resolveAlias: function (path) {
-            return path === base + "/folder-alias" ? base + "/file-alias" : base + "/folder-alias";
-        }
-    });
-    refused([base + "/folder-alias"], cyclicAlias, "tooManyLinks", "alias-cycle-exhausts-the-budget", base + "/folder-alias");
+    refused([base + "/alias-hop-1"], configured, "tooManyLinks", "33-alias-hops-are-refused", base + "/alias-hop-1");
+    refused([base + "/step/alias-hop-2"], configured, "tooManyLinks", "one-symlink-and-32-aliases-are-refused", base + "/step/alias-hop-2");
+    refused([mixedWithin + "/alias-hop-32"], configured, "tooManyLinks", "31-symlinks-and-two-aliases-are-refused", mixedWithin + "/alias-hop-32");
+    refused([base + "/alias-cycle-a"], configured, "tooManyLinks", "alias-cycle-exhausts-the-budget", base + "/alias-cycle-a");
     refused([base + "/cycle"], configured, "tooManyLinks", "symlink-cycle-rejected-at-the-traversal-limit");
     refused([base + "/link-to-file/"], configured, "slashedLinkToFile", "a-slashed-link-to-a-file-is-refused");
     refused([base + "/link-to-alias/"], configured, "slashedLinkToFile", "a-slashed-link-to-a-finder-alias-is-refused");

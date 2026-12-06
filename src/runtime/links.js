@@ -21,12 +21,29 @@ function quietResolution(ns) {
 // Foundation reports Cocoa code 4 for a Finder alias with a missing target.
 const ALIAS_TARGET_NOT_FOUND = 4;
 
+function aliasBookmark(bridge, path) {
+    const { ns } = bridge;
+    const error = bridge.outParameter();
+    const bookmark = ns.NSURL.bookmarkDataWithContentsOfURLError(ns.NSURL.fileURLWithPath(path), error);
+
+    if (isNil(bookmark)) {
+        throw filesystemFailure(bridge, NATIVE_OPERATIONS.RESOLVE_ALIAS, path, error);
+    }
+
+    return bookmark;
+}
+
+// macOS 27.2.1, 2026-12-06: resolving a bookmark returns one hop. Resolving
+// the alias file directly follows chains internally and hides hops from the core.
 function resolveAlias(bridge, path) {
     const { ns, objc } = bridge;
+    const bookmark = aliasBookmark(bridge, path);
     const error = bridge.outParameter();
-    const url = ns.NSURL.URLByResolvingAliasFileAtURLOptionsError(
-        ns.NSURL.fileURLWithPath(path),
+    const url = ns.NSURL.URLByResolvingBookmarkDataOptionsRelativeToURLBookmarkDataIsStaleError(
+        bookmark,
         quietResolution(ns),
+        bridge.outParameter(),
+        bridge.outParameter(),
         error
     );
 

@@ -60,7 +60,8 @@ In: ~/Downloads
 
 Path alerts show full paths and give recovery guidance for a missing selection,
 a missing link target, an inaccessible location or a destination that disappears.
-Link resolution stops after 32 hops, including loops. Questions and alerts
+Finder aliases and symbolic links share a 32-hop limit, including mixed chains
+and loops. Questions and alerts
 isolate names and path components for right-to-left display and escape invisible controls such as line breaks and direction marks using
 forms like `\u{202E}`. Edge spaces remain visible inside quotes, and supported
 emoji and writing-system joiners stay as written.

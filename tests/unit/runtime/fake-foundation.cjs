@@ -101,10 +101,22 @@ function fileURL(entries, calls, path) {
 function urlClass(entries, calls) {
     return {
         fileURLWithPath: (path) => fileURL(entries, calls, path),
-        URLByResolvingAliasFileAtURLOptionsError(url, options, error) {
-            calls.push(["resolve", url.path, options]);
+        bookmarkDataWithContentsOfURLError(url, error) {
+            calls.push(["bookmark", url.path]);
 
-            const entry = entries[url.path];
+            if (entries[url.path].bookmarkError) {
+                fill(error, nativeError("bookmark error", entries[url.path].bookmarkError));
+                return nil;
+            }
+
+            return { isNil: () => false, source: url.path };
+        },
+        URLByResolvingBookmarkDataOptionsRelativeToURLBookmarkDataIsStaleError(bookmark, options, ...nativeArguments) {
+            calls.push(["resolve", bookmark.source, options, ...nativeArguments]);
+
+            const [, , error] = nativeArguments;
+
+            const entry = entries[bookmark.source];
 
             if (entry.targetError) {
                 fill(error, nativeError("target error", entry.targetErrorCode ?? "4"));

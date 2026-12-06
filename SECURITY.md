@@ -15,8 +15,8 @@ problems. [Direct-input setup](INSTALL.txt)
 
 The action checks the final folder before handing it to the terminal app.
 The path can retain its selected spelling even when validation traverses a
-symbolic link. When the action follows a Finder alias, it asks macOS to
-resolve it without UI and without mounting volumes. Opening the folder
+symbolic link. When the action follows a Finder alias, it resolves the alias’s
+bookmark one hop at a time without UI or volume mounting. Opening the folder
 containing an alias avoids resolving its target. Operations on an already
 mounted filesystem can still block.
 

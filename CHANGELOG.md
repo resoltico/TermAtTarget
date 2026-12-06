@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Count symlinks in path prefixes toward the 32-hop limit for alias and symlink resolution. Name the selected path when the limit is reached.
+- Apply one 32-hop limit to Finder aliases, symbolic links, mixed chains, and links in path prefixes. Name the selected path when the limit is reached.
 - Refuse folders Ghostty cannot read. Folder and link questions omit unavailable destinations and explain why when one choice remains.
 - Explain macOS access denials and how to check privacy settings. If the alert cannot open, pass its readable text to Shortcuts.
 - Classified missing-item alerts drop the macOS details retained since 3.0.0. Link alerts identify the missing path encountered during resolution.

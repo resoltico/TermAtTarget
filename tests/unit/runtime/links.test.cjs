@@ -17,17 +17,35 @@ test("an alias resolves to its target's path", () => {
 });
 
 test("an alias is resolved without UI and without mounting, both at once", () => {
-    const { bridge, calls } = fakeFoundation();
+    const { bridge, calls, made } = fakeFoundation();
 
     resolveAlias(bridge, "/alias");
     // NSURLBookmarkResolutionWithoutUI (256) and WithoutMounting (512), together.
-    assert.deepEqual(calls.at(-1), ["resolve", "/alias", 768]);
+    assert.deepEqual(calls, [["bookmark", "/alias"], ["resolve", "/alias", 768, made[2], made[3], made[1]]]);
+    assert.equal(new Set(made).size, made.length);
 });
 
 test("an alias whose original cannot be found says so, and what would work instead", () => {
     const { bridge } = fakeFoundation({ "/alias": { targetError: true } });
 
     assert.throws(() => resolveAlias(bridge, "/alias"), { kind: "aliasUnresolved", params: { operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 4, description: "target error" } });
+});
+
+test("a missing alias file stops at the bookmark read", () => {
+    const { bridge, calls } = fakeFoundation({ "/alias": { bookmarkError: "260" } });
+
+    assert.throws(() => resolveAlias(bridge, "/alias"), {
+        kind: "fileMissing", params: { operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 260, description: "bookmark error" }
+    });
+    assert.deepEqual(calls, [["bookmark", "/alias"]]);
+});
+
+test("Cocoa 260 during bookmark resolution retains its missing-file classification", () => {
+    const { bridge } = fakeFoundation({ "/alias": { targetError: true, targetErrorCode: "260" } });
+
+    assert.throws(() => resolveAlias(bridge, "/alias"), { kind: "fileMissing", params: {
+        operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 260, description: "target error"
+    } });
 });
 
 test("an alias to something that is not a local file is refused", () => {
