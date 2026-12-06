@@ -84,7 +84,7 @@ const OUTCOMES = Object.freeze({
     linkTargetMissing: refusal(["path", "native", "stayOffered"], message("linkTargetMissing.summary"),
         (view, { path, native }) => path === native.path
             ? view.say("linkTargetMissing.message", showPath({ path }, view))
-            : view.say("linkTargetMissing.target", { ...showPath({ path }, view), target: view.path(native.path) }), stayRemedy),
+            : view.say("linkTargetMissing.missingPath", { ...showPath({ path }, view), missing: view.path(native.path) }), stayRemedy),
     destinationMissing: refusal(["path", "native"], message("destinationMissing.summary"), message("destinationMissing.message", showPath)),
     itemGone: refusal([], message("selectedItemMissing.summary"), message("itemGone.message")),
     unusableInput: simpleRefusal("unusableInput"),

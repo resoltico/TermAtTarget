@@ -2,10 +2,10 @@
 
 ## [Unreleased]
 
-- Limit alias and symlink resolution to 32 hops and name the selected path when the limit is reached, including for loops.
+- Count symlinks in path prefixes toward the 32-hop limit for alias and symlink resolution. Name the selected path when the limit is reached.
 - Refuse folders Ghostty cannot read. Folder and link questions omit unavailable destinations and explain why when one choice remains.
 - Explain macOS access denials and how to check privacy settings. If the alert cannot open, pass its readable text to Shortcuts.
-- Classified missing-item alerts drop the macOS details retained since 3.0.0. A missing symlink target is named separately when possible.
+- Classified missing-item alerts drop the macOS details retained since 3.0.0. Link alerts identify the missing path encountered during resolution.
 - Show accepted syntax for malformed file URLs and give recovery guidance when an item or destination cannot be found.
 - Isolate displayed names and path components to keep right-to-left text in reading order.
 - Use Settings labels in invalid-value alerts. Rename the alias and link setting and its Follow it option. Existing settings carry over.

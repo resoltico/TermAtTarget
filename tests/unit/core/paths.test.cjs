@@ -94,6 +94,22 @@ test("a remote host, a query or a fragment is refused", () => {
     }
 });
 
+test("valid registered names and address literals still get local-URL guidance", () => {
+    for (const host of ["build_host", "127.0.0.1", "m%C3%BCnchen", "%6Cocalhost", "[v1.a:b]",
+        "[::1]", "[::]", "[2001:db8::]", "[1:2:3:4:5:6:7:8]", "[::ffff:192.0.2.1]", "[1:2:3:4:5:6:192.0.2.1]"]) {
+        assert.throws(() => absolutePath(`file://${host}/work`), NOT_LOCAL, host);
+    }
+});
+
+test("malformed file authorities use invalid-URL guidance", () => {
+    for (const authority of ["bad host", "%ZZ", "localhost:25", "user@localhost", "localhost\\server", "localhost\n",
+        "[::1]:25", "[abc::xyz]", "[1::2::3]", "[1:2:3:4:5:6:7:8::]", "[1:2:3]", "[::ffff:256.0.2.1]",
+        "[::ffff:192.00.2.1]", "[::ffff:192.0.1]", "[192.0.2.1::]", "[::ffff:192.0.2.1:]", "[v1.]"]) {
+        assert.throws(() => absolutePath(`file://${authority}/work`), { kind: "pathBadEncoding" }, authority);
+    }
+    assert.throws(() => absolutePath("file://bad host/work?query"), { kind: "pathBadEncoding" });
+});
+
 test("a URL that is not of the file:// form is refused", () => {
     for (const value of ["file:/work", "file:work", "file://", "file://localhost", "file://remote", "https://example.com/x"]) {
         assert.throws(() => decodeFileURL(value), { kind: "pathBadEncoding", params: {} }, value);

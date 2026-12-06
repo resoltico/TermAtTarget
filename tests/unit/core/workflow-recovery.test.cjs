@@ -53,8 +53,8 @@ function missingSelectionIO(error) {
     return fixture({}, { inspect() { throw error; } });
 }
 
-function missingTargetIO(policy) {
-    const io = fixture({ [LINK]: { kind: "symlink", target: NO_TARGET } }, {}, { link: policy });
+function missingTargetIO(policy, target = NO_TARGET, entries = {}) {
+    const io = fixture({ [LINK]: { kind: "symlink", target }, ...entries }, {}, { link: policy });
     const { inspect } = io;
     io.inspect = (path) => {
         if (path === NO_TARGET) {
@@ -79,6 +79,19 @@ test("following a dangling link identifies the link and failing target", () => {
         const io = missingTargetIO(policy);
 
         assertRefused(execute(input, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), stayOffered });
+        assert.equal(calls(io).includes("launch"), false);
+    }
+});
+
+test("following an indirect link reports the path where resolution encountered a missing component", () => {
+    const missingChild = `${NO_TARGET}/child`;
+    const second = "/work/second";
+    const entries = { [second]: { kind: "symlink", target: missingChild } };
+
+    for (const [target, links] of [[missingChild, {}], [second, entries]]) {
+        const io = missingTargetIO("follow", target, links);
+
+        assertRefused(execute(LINK, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), stayOffered: false });
         assert.equal(calls(io).includes("launch"), false);
     }
 });

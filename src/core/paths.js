@@ -35,29 +35,65 @@ function checkPathText(text) {
 
 const FILE_URL_PREFIX = "file://";
 
+// RFC 8089 uses the RFC 3986 host grammar, without user information or a port.
+const REGISTERED_NAME = /^(?:[a-z0-9._~!$&'()*+,;=-]|%[0-9a-f]{2})*$/iu;
+const IP_LITERAL = /^\[(?<address>.+)\]$/u;
+const FUTURE_ADDRESS = /^v[0-9a-f]+\.[a-z0-9._~!$&'()*+,;=:-]+$/iu;
+const HEX_SEGMENT = /^[0-9a-f]{1,4}$/iu;
+const DECIMAL_OCTET = /^(?:0|[1-9][0-9]{0,2})$/u;
+const MAX_OCTET = 255;
+const IPV4_OCTETS = 4;
+const IPV6_SEGMENTS = 8;
+const COMPRESSED_IPV6_HALVES = 2;
+
+function ipv4(address) {
+    const octets = address.split(".");
+
+    return octets.length === IPV4_OCTETS && octets.every((octet) => DECIMAL_OCTET.test(octet) && Number(octet) <= MAX_OCTET);
+}
+
+function ipv6(address) {
+    // An IPv4 suffix occupies the last two hexadecimal segments.
+    const hex = address.replace(/:[0-9.]+$/u, (tail) => ipv4(tail.slice(1)) ? ":0:0" : tail);
+    const halves = hex.split("::");
+    const segments = halves.filter((half) => half !== "").flatMap((half) => half.split(":"));
+
+    return segments.every((segment) => HEX_SEGMENT.test(segment)) &&
+        (halves.length === 1 ? segments.length === IPV6_SEGMENTS : halves.length === COMPRESSED_IPV6_HALVES && segments.length < IPV6_SEGMENTS);
+}
+
+function fileURLHost(location) {
+    const [host] = location.split(/[/?#]/u, 1);
+    const literal = IP_LITERAL.exec(host);
+
+    if (literal === null ? !REGISTERED_NAME.test(host) : !FUTURE_ADDRESS.test(literal.groups.address) && !ipv6(literal.groups.address)) {
+        throw refuse("pathBadEncoding");
+    }
+    return host;
+}
+
 function fileURLLocation(text) {
     if (text.slice(0, FILE_URL_PREFIX.length).toLowerCase() !== FILE_URL_PREFIX) {
         throw refuse("pathBadEncoding");
     }
-    const location = text.slice(FILE_URL_PREFIX.length);
-    if (location.includes("?") || location.includes("#")) {
-        throw refuse("pathNotLocalURL");
-    }
-    return location;
+    return text.slice(FILE_URL_PREFIX.length);
 }
 
 function fileURLPath(text) {
     const location = fileURLLocation(text);
-    const separator = location.indexOf("/");
-    if (separator === -1) {
+    const host = fileURLHost(location);
+
+    if (location.includes("?") || location.includes("#")) {
+        throw refuse("pathNotLocalURL");
+    }
+    if (!location.startsWith("/", host.length)) {
         throw refuse("pathBadEncoding");
     }
-    const host = location.slice(0, separator);
     if (host !== "" && host.toLowerCase() !== "localhost") {
         throw refuse("pathNotLocalURL");
     }
 
-    return location.slice(separator);
+    return location.slice(host.length);
 }
 
 function decodeFileURL(text) {

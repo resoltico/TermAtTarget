@@ -46,7 +46,7 @@ const CATALOG = Object.freeze({
         "selectionMissing.message": "The selected item at {path} can't be found. Select an existing item and run Term At Target again.",
         "linkTargetMissing.summary": "The link target is missing",
         "linkTargetMissing.message": "The link at {path} has a missing target. Select the link’s containing folder or choose an existing target.",
-        "linkTargetMissing.target": "The link at {path} points to {target}, which can't be found. Select the link’s containing folder or choose an existing target.",
+        "linkTargetMissing.missingPath": "While following the link at {path}, Term At Target couldn't find {missing}. Select the link’s containing folder or choose an existing target.",
         "permissionDenied.summary": "Term At Target can't read this location",
         "permissionDenied.message": "macOS denied access to {path}.",
         "permissionDenied.settings": "Check that Term At Target is allowed to read it in System Settings › Privacy & Security, or choose another item.",
