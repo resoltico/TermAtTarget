@@ -70,6 +70,10 @@ function fileManager(entries, calls) {
 
             return box(entries[path].target);
         },
+        isReadableFileAtPath(path) {
+            calls.push(["readable", path]);
+            return entries[path]?.readable !== false;
+        },
         isExecutableFileAtPath(path) {
             calls.push(["searchable", path]);
             return !entries[path].noSearch;

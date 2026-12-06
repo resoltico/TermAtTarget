@@ -40,7 +40,7 @@ test("the host has every port the core asks through, each with what the core cal
         }
 
         const ports = {
-            files: ["pathOf", "inspect", "isPackage", "home", "resolveAlias", "readLink", "canEnter"],
+            files: ["pathOf", "inspect", "isPackage", "home", "resolveAlias", "readLink", "canEnter", "canRead"],
             preferences: ["load", "save"],
             terminals: ["isInstalled", "launch"],
             settingsScreen: ["pickSetting", "pickValue"]

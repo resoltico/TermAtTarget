@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { terminalApp } = require("../../../src/core/vocabulary.js");
 const { physicalPath, resolveTarget, validateDirectory, MAX_LINKS } = require("../../../src/core/resolve.js");
 const { fixture } = require("../../helpers.cjs");
 
@@ -197,12 +198,12 @@ test("the validated destination is a physical directory with searchable original
     const entries = { "/work/alias": { kind: "alias" }, "/work/link": link("folder"), "/work/folder": directory };
     const io = fixture(entries);
 
-    validateDirectory("/work/link", io);
+    validateDirectory("/work/link", io, terminalApp("terminal"));
     assert.deepEqual(io.events.at(-1), ["validate", "/work/link"]);
-    assert.throws(() => validateDirectory("/work/alias", io),
+    assert.throws(() => validateDirectory("/work/alias", io, terminalApp("terminal")),
         { kind: "destinationGone", params: { path: "/work/alias" } });
     assert.equal(io.events.some(([name]) => name === "resolveAlias"), false);
-    assert.throws(() => validateDirectory("/work/link", fixture(entries, { canEnter: () => false })),
+    assert.throws(() => validateDirectory("/work/link", fixture(entries, { canEnter: () => false }), terminalApp("terminal")),
         { kind: "destinationNotEnterable", params: { path: "/work/link" } });
 });
 
@@ -211,7 +212,7 @@ test("validating a destination gives its physical walk the full link budget", ()
         [`/work/link${index}`, link(index === 40 ? "folder" : `link${index + 1}`)]));
     const io = fixture({ ...entries, "/work/folder": directory });
 
-    assert.doesNotThrow(() => validateDirectory("/work/link1", io));
-    assert.throws(() => validateDirectory("/work/link0", io),
+    assert.doesNotThrow(() => validateDirectory("/work/link1", io, terminalApp("terminal")));
+    assert.throws(() => validateDirectory("/work/link0", io, terminalApp("terminal")),
         { kind: "tooManyLinks", params: { path: "/work/link0" } });
 });

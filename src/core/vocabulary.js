@@ -1,5 +1,7 @@
 "use strict";
 
+const { render } = require("./messages.js");
+
 /*
  * The answers a person can give and the terminal apps a destination can be
  * opened in. The message catalog supplies their wording.
@@ -35,12 +37,16 @@ const SETUP = Object.freeze({ READY: "ready", UNRECOGNISED: "unrecognised", MISS
  * open or by its own --directory: a folder named "dollar $HOME" opened in the
  * home folder, while $(...), backticks and ~ stayed literal. Such an app is
  * never given a folder whose path holds a "$".
+ *
+ * On macOS 27.2.1 (2026-12-06), Ghostty 1.4.0 opened the home folder for
+ * --x and -wx destinations, and the correct folder for r-x. Terminal,
+ * iTerm2 3.7.9 and kitty 0.51.1 opened the supplied folder in all three modes.
  */
 const TERMINALS = Object.freeze([
-    Object.freeze({ id: "terminal", name: "Terminal", readsVariables: false }),
-    Object.freeze({ id: "ghostty", name: "Ghostty", readsVariables: false }),
-    Object.freeze({ id: "iterm2", name: "iTerm2", readsVariables: false }),
-    Object.freeze({ id: "kitty", name: "kitty", readsVariables: true })
+    Object.freeze({ id: "terminal", name: "Terminal", readsVariables: false, needsReadableFolder: false }),
+    Object.freeze({ id: "ghostty", name: "Ghostty", readsVariables: false, needsReadableFolder: true }),
+    Object.freeze({ id: "iterm2", name: "iTerm2", readsVariables: false, needsReadableFolder: false }),
+    Object.freeze({ id: "kitty", name: "kitty", readsVariables: true, needsReadableFolder: false })
 ]);
 
 // The terminal app with this id, or null for an id that is not one.
@@ -48,4 +54,10 @@ function terminalApp(id) {
     return TERMINALS.find((terminal) => terminal.id === id) ?? null;
 }
 
-module.exports = { FOLDER, LINK, START, SETUP, TERMINALS, terminalApp };
+function answerLabel(locale, answer, via) {
+    const id = answer === LINK.FOLLOW ? `answer.follow.${via}.action` : `answer.${answer}.action`;
+
+    return render(locale, id);
+}
+
+module.exports = { FOLDER, LINK, START, SETUP, TERMINALS, terminalApp, answerLabel };

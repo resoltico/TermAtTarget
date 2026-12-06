@@ -20,30 +20,16 @@ function kitty(entries, overrides = {}, folder = "ask") {
     return fixture({ [UNSAFE]: { kind: "directory" }, ...entries }, overrides, { terminal: "kitty", folder });
 }
 
-function kittyRefusal(io, input, usable) {
-    assertRefused(execute(input, hostFor(io)), "terminalReadsVariables", {
-        terminal: "kitty", path: UNSAFE, parentOfferedAndUsable: usable
-    });
+function kittyRefusal(io, input) {
+    assertRefused(execute(input, hostFor(io)), "terminalReadsVariables", { terminal: "kitty", path: UNSAFE });
     assert.equal(calls(io).includes("launch"), false);
 }
 
-test("a kitty run can suggest the parent only after an offered and usable alternative", () => {
-    kittyRefusal(kitty({}), UNSAFE, true);
-    kittyRefusal(kitty({}, {
-        canEnter(path) {
-            if (path === "/work") {
-                throw fault("native", { ...native(path), code: 257 });
-            }
-            return true;
-        }
-    }), UNSAFE, false);
-});
-
-test("kitty file, chooser and fixed folder policies never offer a parent remedy", () => {
-    kittyRefusal(kitty({ [`${UNSAFE}/file`]: { kind: "file" } }), `${UNSAFE}/file`, false);
-    kittyRefusal(kitty({}, { chooseFolder: () => UNSAFE }), null, false);
-    kittyRefusal(kitty({}, {}, "inside"), UNSAFE, false);
-    kittyRefusal(kitty({ [`${UNSAFE}/child`]: { kind: "directory" } }, {}, "parent"), `${UNSAFE}/child`, false);
+test("kitty refuses a chosen folder, a file's parent and a fixed folder policy when the destination contains a dollar", () => {
+    kittyRefusal(kitty({ [`${UNSAFE}/file`]: { kind: "file" } }), `${UNSAFE}/file`);
+    kittyRefusal(kitty({}, { chooseFolder: () => UNSAFE }), null);
+    kittyRefusal(kitty({}, {}, "inside"), UNSAFE);
+    kittyRefusal(kitty({ [`${UNSAFE}/child`]: { kind: "directory" } }, {}, "parent"), `${UNSAFE}/child`);
 });
 
 test("a broken alias offers a rerun choice only when the alias question was asked", () => {

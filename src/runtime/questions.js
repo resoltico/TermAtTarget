@@ -2,7 +2,8 @@
 
 const { render } = require("../core/messages.js");
 const { fault } = require("../core/outcomes.js");
-const { questionText, answerLabel } = require("../core/questions.js");
+const { questionText } = require("../core/questions.js");
+const { answerLabel } = require("../core/vocabulary.js");
 const { ask, chooseFolder } = require("./standard-additions.js");
 
 const MAX_ANSWERS = 2;

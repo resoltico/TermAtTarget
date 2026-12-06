@@ -24,7 +24,7 @@ function run(argv) {
         return JSON.stringify({ alias: argv[3] });
     }
     if (mode === "terminal") {
-        __TermAtTarget.validateDirectory(argv[2], host.files);
+        __TermAtTarget.validateDirectory(argv[2], host.files, __TermAtTarget.terminalApp(argv[3]));
         host.terminals.launch({ terminal: argv[3], path: argv[2] });
         return JSON.stringify({ handedToOpen: true });
     }
@@ -106,10 +106,10 @@ function run(argv) {
     fails(function () { host.files.inspect(base + "/locked/child.txt"); }, function (error) {
         return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 257;
     }, "permission-denial-stays-distinct-from-a-missing-item");
-    fails(function () { __TermAtTarget.validateDirectory(base + "/file.txt", host.files); }, kindIs("destinationGone"), "non-directory-launch-destination-rejected");
-    fails(function () { __TermAtTarget.validateDirectory(base + "/locked", host.files); }, kindIs("destinationNotEnterable"), "a-folder-that-cannot-be-entered-is-refused");
+    fails(function () { __TermAtTarget.validateDirectory(base + "/file.txt", host.files, __TermAtTarget.terminalApp("terminal")); }, kindIs("destinationGone"), "non-directory-launch-destination-rejected");
+    fails(function () { __TermAtTarget.validateDirectory(base + "/locked", host.files, __TermAtTarget.terminalApp("terminal")); }, kindIs("destinationNotEnterable"), "a-folder-that-cannot-be-entered-is-refused");
     fails(function () { host.files.resolveAlias(base + "/volume-alias"); }, kindIs("aliasUnresolved"), "an-alias-to-an-ejected-volume-is-refused-not-remounted");
-    __TermAtTarget.validateDirectory(base + "/folder", host.files);
+    __TermAtTarget.validateDirectory(base + "/folder", host.files, __TermAtTarget.terminalApp("terminal"));
 
     const opened = [];
     // The real filesystem, with settings, questions and the launch standing in.

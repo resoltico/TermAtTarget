@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { resolveAlias, readLink, canEnter } = require("../../../src/runtime/links.js");
+const { resolveAlias, readLink, canEnter, canRead } = require("../../../src/runtime/links.js");
 const { fakeFoundation } = require("./fake-foundation.cjs");
 
 /*
@@ -63,4 +63,11 @@ test("an alias resolution permission failure uses the filesystem classification"
     assert.throws(() => resolveAlias(bridge, "/alias"), {
         kind: "permissionDenied", params: { operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 257, description: "target error" }
     });
+});
+
+test("read access is checked on the spelling it is given", () => {
+    const { bridge, calls } = fakeFoundation({ "/entry": { readable: false } });
+
+    assert.equal(canRead(bridge, "/entry"), false);
+    assert.deepEqual(calls.at(-1), ["readable", "/entry"]);
 });

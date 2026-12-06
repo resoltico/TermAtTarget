@@ -133,20 +133,38 @@ function resolveTarget(selected, io) {
     }
 }
 
+function folderConstraint(path, files, terminal) {
+    if (!files.canEnter(path)) {
+        return refuse("destinationNotEnterable", { path });
+    }
+
+    if (terminal.needsReadableFolder && !files.canRead(path)) {
+        return refuse("terminalNeedsReadableFolder", { terminal: terminal.id, path });
+    }
+
+    if (terminal.readsVariables && path.includes("$")) {
+        return refuse("terminalReadsVariables", { terminal: terminal.id, path });
+    }
+
+    return null;
+}
+
 /*
  * Validate the physical directory while preserving the selected spelling for
  * the handoff and the permission check. Aliases are files on this walk.
  */
-function validateDirectory(path, files) {
+function validateDirectory(path, files, terminal) {
     const physical = physicalPath(path, files, { links: 0 });
 
     if (files.inspect(physical).kind !== "directory") {
         throw refuse("destinationGone", { path });
     }
 
-    if (!files.canEnter(path)) {
-        throw refuse("destinationNotEnterable", { path });
+    const failure = folderConstraint(path, files, terminal);
+
+    if (failure !== null) {
+        throw failure;
     }
 }
 
-module.exports = { physicalPath, resolveTarget, validateDirectory, MAX_LINKS };
+module.exports = { physicalPath, resolveTarget, validateDirectory, folderConstraint, MAX_LINKS };

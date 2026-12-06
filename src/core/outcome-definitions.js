@@ -1,6 +1,6 @@
 "use strict";
 
-const { FOLDER, LINK, terminalApp } = require("./vocabulary.js");
+const { LINK, terminalApp } = require("./vocabulary.js");
 
 const showPath = ({ path }, view) => ({ path: view.path(path) });
 const showTerminal = ({ terminal }) => ({ terminal: terminalApp(terminal).name });
@@ -33,9 +33,6 @@ function launchPending(view, { terminal, path, cause, stopped, pid, cleanup }) {
 
 const message = (id, values = () => ({})) => (view, params) => view.say(id, values(params, view));
 const changeSettings = message("settings.changeHint");
-const parentRemedy = (view, params) => params.parentOfferedAndUsable ? view.say("terminalReadsVariables.parent", {
-    ...showTerminal(params), action: view.answer(FOLDER.PARENT)
-}) : null;
 const stayRemedy = (view, params) => params.stayOffered
     ? view.say("rerunWithLinkLocation", { action: view.answer(LINK.STAY) })
     : null;
@@ -72,9 +69,12 @@ const OUTCOMES = Object.freeze({
     noTerminalInstalled: simpleRefusal("noTerminalInstalled"),
     terminalMissing: refusal(["terminal"], message("terminalMissing.summary", showTerminal),
         message("terminalMissing.message", showTerminal), changeSettings),
-    terminalReadsVariables: refusal(["terminal", "path", "parentOfferedAndUsable"],
+    terminalReadsVariables: refusal(["terminal", "path"],
         message("terminalReadsVariables.summary", showTerminal), message("terminalReadsVariables.message", showLocation),
-        parentRemedy, changeSettings),
+        changeSettings),
+    terminalNeedsReadableFolder: refusal(["terminal", "path"],
+        message("terminalNeedsReadableFolder.summary", showTerminal), message("terminalNeedsReadableFolder.message", showLocation),
+        changeSettings),
     selectionMissing: refusal(["path", "native"], message("selectedItemMissing.summary"), message("selectionMissing.message", showPath)),
     linkTargetMissing: refusal(["path", "native", "stayOffered"], message("linkTargetMissing.summary"),
         (view, { path, native }) => path === native.path

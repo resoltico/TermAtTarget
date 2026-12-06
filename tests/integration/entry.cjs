@@ -1,5 +1,6 @@
 "use strict";
 
+const { terminalApp } = require("../../src/core/vocabulary.js");
 const { validateDirectory } = require("../../src/core/resolve.js");
 const { readSelection } = require("../../src/runtime/shortcuts-input.js");
 const { failureReport } = require("../../src/core/failure-report.js");
@@ -14,5 +15,5 @@ const { createFailureReport } = require("../../src/runtime/failure-report.js");
 const { supervise } = require("../../src/runtime/supervise.js");
 
 module.exports = {
-    failureReport, refuse, execute, readSelection, validateDirectory, presentName, createMacHost, createFoundation, createPreferences, createQuestions, createFailureReport, supervise
+    failureReport, refuse, terminalApp, execute, readSelection, validateDirectory, presentName, createMacHost, createFoundation, createPreferences, createQuestions, createFailureReport, supervise
 };

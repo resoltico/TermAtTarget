@@ -58,4 +58,8 @@ function canEnter(bridge, path) {
     return fileManager(bridge).isExecutableFileAtPath(path);
 }
 
-module.exports = { resolveAlias, readLink, canEnter };
+function canRead(bridge, path) {
+    return fileManager(bridge).isReadableFileAtPath(path);
+}
+
+module.exports = { resolveAlias, readLink, canEnter, canRead };

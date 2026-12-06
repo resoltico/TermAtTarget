@@ -2,7 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { startQuestion, folderQuestion, linkQuestion } = require("../../../src/core/questions.js");
+const { startQuestion, folderQuestion, linkQuestion, questionText } = require("../../../src/core/questions.js");
+const { refuse } = require("../../../src/core/outcomes.js");
 
 const FILES = { home: () => "/Users/test", isPackage: (path) => path.endsWith(".app") };
 
@@ -62,4 +63,14 @@ test("each declared question fits a Standard Additions dialog with Cancel", () =
         assert.ok(answers.length <= 2, answers);
         assert.ok(answers.includes(usual));
     }
+});
+
+test("a question with an omitted choice explains that absence", () => {
+    const path = "/work/$links";
+    const omission = { answer: "stay", failure: refuse("terminalReadsVariables", { terminal: "kitty", path }) };
+    const question = { ...linkQuestion(`${path}/project`, "symlink", "kitty", FILES), omission };
+    const prompt = questionText(question, "en");
+
+    assert.match(prompt, /^Follow this symbolic link to open kitty\?/u);
+    assert.match(prompt, /“Open Where It Is” is unavailable\. kitty reads "\$"/u);
 });

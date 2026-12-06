@@ -4,7 +4,7 @@ const { render } = require("./messages.js");
 const { isFault, isRefusal } = require("./outcomes.js");
 const { OUTCOMES, generalHeading } = require("./outcome-definitions.js");
 const { presentName, presentPath } = require("./present.js");
-const { answerLabel } = require("./questions.js");
+const { answerLabel } = require("./vocabulary.js");
 const { SETTINGS, formatSaved, settingLabel, valueLabel } = require("./settings.js");
 
 function externalDetail(error) {
@@ -45,4 +45,8 @@ function failureReport(locale, error) {
     return { heading: generalHeading(view), message: externalDetail(error) };
 }
 
-module.exports = { failureReport };
+function refusalBody(locale, refusal) {
+    return OUTCOMES[refusal.kind].body(reportView(locale), refusal.params);
+}
+
+module.exports = { failureReport, refusalBody };

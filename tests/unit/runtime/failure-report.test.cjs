@@ -45,18 +45,7 @@ test("full paths in an actual alert expose bidi controls that JSON spelling keep
         { code: "ERR_ASSERTION" });
 });
 
-test("the settings hint and parent remedy follow the declared remedies", () => {
-    const report = (parentOfferedAndUsable) => failureReport(refuse("terminalReadsVariables", {
-        terminal: "kitty", path: "/some/$folder", parentOfferedAndUsable
-    }));
-    const base = 'kitty reads "$" in a folder\'s path as the start of a variable, so it would open somewhere other than /some/$folder. ' +
-        "Choose another terminal app for this folder.";
-
-    assert.deepEqual(report(true), {
-        heading: "kitty can't open this folder",
-        message: `${base} The parent folder is available to kitty. Run Term At Target again and choose Open in Parent. ${HINT}`
-    });
-    assert.deepEqual(report(false), { heading: "kitty can't open this folder", message: `${base} ${HINT}` });
+test("unrecognised settings report the labels and how to change the value", () => {
     assert.deepEqual(failureReport(refuse("settingUnrecognised", { setting: "link", saved: "unknown" })), {
         heading: "The saved value of “When a Finder alias is selected” isn't recognised",
         message: `The saved value of “When a Finder alias is selected”, "unknown", isn't one of Ask each time, Follow the alias, or Open where it is. ${HINT}`
@@ -123,6 +112,7 @@ test("every declared outcome names real catalog messages and the catalog has no 
         ...["settings", "choose", "inside", "parent", "stay", "follow.alias", "follow.symlink"].map((name) => `answer.${name}.action`),
         ...["inside", "parent", "stay", "follow", "ask"].map((name) => `answer.${name}.option`),
         ...["terminal", "folder", "link"].flatMap((name) => [`settings.${name}.label`, `settings.${name}.prompt`]),
+        "link.alias.followOnly", "link.symlink.followOnly", "question.unavailable",
         "settings.row", "settings.unrecognised", "settings.notInstalled"
     ]);
     const view = {
@@ -138,7 +128,7 @@ test("every declared outcome names real catalog messages and the catalog has no 
     };
     const sample = {
         ...DETAILS, native: DETAILS, domain: "test", terminal: "terminal", setting: "folder", saved: "bad",
-        status: 1, question: "start", stayOffered: true, parentOfferedAndUsable: true, cause: null, stopped: true, pid: null, cleanup: []
+        status: 1, question: "start", stayOffered: true, cause: null, stopped: true, pid: null, cleanup: []
     };
     const variants = [
         sample, { ...sample, native: { ...DETAILS, path: "/target" } },

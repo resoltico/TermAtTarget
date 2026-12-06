@@ -60,7 +60,7 @@ test("the code is minified but its names are kept", async () => {
     const code = artifact.slice(artifact.indexOf("*/\n\n") + 4, artifact.indexOf("/*!"));
 
     assert.ok(code.split("\n").length < 20, "whitespace is removed");
-    assert.match(code, /function folderDestination\(\{path,via\},settings,files,request\)/u);
+    assert.match(code, /function folderDestination\(\{path,via\},policy,files,\{ask,terminal\}\)/u);
 });
 
 test("nothing in it is meant to be edited: there is no configuration to inline", async () => {
@@ -118,6 +118,7 @@ function launchBridge(world, folder) {
     });
     Object.assign(ns.NSFileManager.defaultManager, {
         attributesOfItemAtPathError: () => ({ isNil: () => false, objectForKey: () => box("Directory") }),
+        isReadableFileAtPath: () => true,
         isExecutableFileAtPath: () => true
     });
     ns.NSUserDefaults.standardUserDefaults.persistentDomainForName = () => box({ terminal: "ghostty", folder });
@@ -171,7 +172,7 @@ test("the native entry exports the adapters in the test bundle", async () => {
     vm.runInContext(code, context);
     assert.deepEqual(Object.keys(context[ARTIFACT]).sort(), [
         "createFailureReport", "createFoundation", "createMacHost", "createPreferences",
-        "createQuestions", "execute", "failureReport", "presentName", "readSelection", "refuse", "supervise", "validateDirectory"
+        "createQuestions", "execute", "failureReport", "presentName", "readSelection", "refuse", "supervise", "terminalApp", "validateDirectory"
     ]);
     assert.equal(typeof context[ARTIFACT].execute, "function");
 });
