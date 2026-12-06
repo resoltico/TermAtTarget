@@ -22,11 +22,11 @@ const APP = {
 function outcomeSamples(operations) {
     const sample = {
         ...DETAILS, native: DETAILS, terminal: "terminal", setting: "folder", saved: "unknown",
-        termination: "exit", seconds: 10, question: "start", stayOffered: true, cause: null, stopped: true, pid: null, cleanup: []
+        termination: "exit", seconds: 10, question: "start", remedy: "rerunStay", cause: null, stopped: true, pid: null, cleanup: []
     };
 
     return [
-        sample, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
+        sample, { ...sample, remedy: "none" }, { ...sample, remedy: "settingsStay" }, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
         { ...sample, stopped: false, pid: 12 }, { ...sample, stopped: false, cause: { failure: "Lost" }, cleanup: ["Failed"] },
         ...Object.values(operations).map((operation) => ({ ...sample, operation, description: null }))
     ];

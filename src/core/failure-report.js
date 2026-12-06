@@ -39,7 +39,7 @@ function failureReport(locale, error) {
         const { heading, body, remedies } = OUTCOMES[error.kind];
         const sentences = [body(view, error.params), ...remedies.map((remedy) => remedy(view, error.params))];
 
-        return { heading: heading(view, error.params), message: sentences.filter((sentence) => sentence !== null).join(" ") };
+        return { heading: heading(view, error.params), message: sentences.join(" ") };
     }
 
     return { heading: generalHeading(view), message: externalDetail(error) };

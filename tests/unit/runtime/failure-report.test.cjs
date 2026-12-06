@@ -68,11 +68,6 @@ test("native faults keep their specific operation and present path text safely",
     });
     assert.deepEqual(failureReport(fault("native", { ...DETAILS, description: null, domain: null, code: null })),
         { heading: GENERAL, message: "macOS could not inspect /\u{2068}x\u{2069}.\n\nmacOS did not provide further details." });
-    assert.deepEqual(failureReport(refuse("aliasTargetMissing", { native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: true })), {
-        heading: "The alias's original can't be found",
-        message: "Set “When an alias or link is selected” to Open where it is in Settings to open the folder containing the alias. " +
-            `Run Term At Target again and choose Open Where It Is to open the folder containing the link. ${HINT}`
-    });
 });
 
 test("a pending launch reports deadline, lost observation, and cleanup separately", () => {
@@ -89,25 +84,12 @@ test("a pending launch reports deadline, lost observation, and cleanup separatel
         "Stopping open also failed. \u{2068}Gone.\u{2069}");
 });
 
-test("a fixed alias uses Settings and an offered link button requires a rerun", () => {
-    const alias = failureReport(refuse("aliasTargetMissing", {
-        native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: false
-    }));
-    const typed = (stayOffered) => failureReport(refuse("linkTargetMissing", { path: "/link", native: DETAILS, stayOffered }));
-
-    assert.doesNotMatch(alias.message, /choose Open Where It Is/iu);
-    assert.match(alias.message, /Set “When an alias or link is selected” to Open where it is in Settings/u);
-    assert.match(typed(true).message, /Run Term At Target again and choose Open Where It Is/u);
-    assert.equal(typed(false).message, "While following the link at /\u{2068}link\u{2069}, Term At Target couldn't find /\u{2068}x\u{2069}. " +
-        "Select the link’s containing folder or choose an existing target.");
-});
-
 test("missing-file recovery identifies the item and only the link target differs", () => {
     const native = { ...DETAILS, path: "/target", code: 260 };
 
     for (const [kind, heading, recovery, extra] of [
         ["selectionMissing", "The selected item can't be found", "Select an existing item", {}],
-        ["linkTargetMissing", "The link target is missing", "Select the link’s containing folder", { stayOffered: false }],
+        ["linkTargetMissing", "The link target is missing", "Fix the link or select another item.", { remedy: "none" }],
         ["destinationMissing", "The destination can't be found", "Choose an existing folder", {}]
     ]) {
         const report = failureReport(refuse(kind, { path: "/received", native, ...extra }));

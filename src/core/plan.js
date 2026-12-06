@@ -4,6 +4,7 @@ const { absolutePath, parentPath } = require("./paths.js");
 const { physicalPath, resolveTarget, folderConstraint, withLinkLimit } = require("./resolve.js");
 const { askAnswer, folderQuestion, linkQuestion } = require("./questions.js");
 const { refuse, fault, isFault, withMissingFile } = require("./outcomes.js");
+const { MISSING_TARGET_REMEDY } = require("./outcome-definitions.js");
 const { FOLDER, LINK, terminalApp } = require("./vocabulary.js");
 
 /*
@@ -74,26 +75,34 @@ function slashedTarget(selection, files) {
     return { path, facts };
 }
 
-/*
- * What the selection stands for: the item itself, or -- for an alias or a
- * link the person chose to follow -- what it points at. Null when the answer
- * is the link's own location, which needs no more inspection.
- */
-function followedTarget(path, files, question) {
-    const stayOffered = question?.answers.includes(LINK.STAY) === true;
+function missingTargetRemedy(path, files, question, terminal) {
+    if (question !== null) {
+        return question.answers.includes(LINK.STAY) ? MISSING_TARGET_REMEDY.RERUN_STAY : MISSING_TARGET_REMEDY.NONE;
+    }
+
+    return folderConstraint(parentPath(path), files, terminal) === null
+        ? MISSING_TARGET_REMEDY.SETTINGS_STAY : MISSING_TARGET_REMEDY.NONE;
+}
+
+function followedTarget(path, files, question, terminal) {
+    const remedy = () => missingTargetRemedy(path, files, question, terminal);
 
     try {
         return withMissingFile(() => resolveTarget(path, files),
-            (native) => refuse("linkTargetMissing", { path, native, stayOffered }));
+            (native) => refuse("linkTargetMissing", { path, native, remedy: remedy() }));
     } catch (error) {
         if (isFault(error) && error.kind === "aliasUnresolved") {
-            throw refuse("aliasTargetMissing", { native: error.params, stayOffered });
+            throw refuse("aliasTargetMissing", { path: error.params.path, native: error.params, remedy: remedy() });
         }
 
         throw error;
     }
 }
 
+/*
+ * What the selection stands for: the item itself, or what a followed alias
+ * or link points at. Null means to open where the link itself sits.
+ */
 function standIn(selection, policy, files, { ask, terminal }) {
     const facts = withMissingFile(() => files.inspect(selection.path),
         (native) => refuse("selectionMissing", { path: selection.path, native }));
@@ -105,7 +114,7 @@ function standIn(selection, policy, files, { ask, terminal }) {
     }
 
     const checked = selection.slashed ? withMissingFile(() => slashedTarget(selection, files),
-        (native) => refuse("linkTargetMissing", { path: selection.path, native, stayOffered: false })) : null;
+        (native) => refuse("linkTargetMissing", { path: selection.path, native, remedy: MISSING_TARGET_REMEDY.NONE })) : null;
 
     const question = policy === LINK.ASK ? availableQuestion(linkQuestion(selection.path, facts.kind, terminal.name, files), {
         [LINK.STAY]: folderConstraint(parentPath(selection.path), files, terminal),
@@ -117,7 +126,7 @@ function standIn(selection, policy, files, { ask, terminal }) {
         return null;
     }
 
-    return { ...checked ?? followedTarget(selection.path, files, question), via: facts.kind };
+    return { ...checked ?? followedTarget(selection.path, files, question, terminal), via: facts.kind };
 }
 
 function itemDestination(item, selection, folder, { files, opening }) {

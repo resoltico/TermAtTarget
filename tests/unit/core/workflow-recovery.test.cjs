@@ -43,7 +43,7 @@ test("a broken alias offers a rerun choice only when the alias question was aske
         if (policy === "stay") {
             assert.deepEqual(result, { kind: "opened", terminal: "terminal", path: "/work" });
         } else {
-            assertRefused(result, "aliasTargetMissing", { native: details, stayOffered: policy === "ask" });
+            assertRefused(result, "aliasTargetMissing", { path: ALIAS, native: details, remedy: policy === "ask" ? "rerunStay" : "settingsStay" });
             assert.equal(calls(io).includes("launch"), false);
         }
     }
@@ -75,10 +75,10 @@ test("a missing selection is refused with the received path and native details",
 });
 
 test("following a dangling link identifies the link and failing target", () => {
-    for (const [input, policy, stayOffered] of [[LINK, "ask", true], [LINK, "follow", false], [`${LINK}/`, "ask", false]]) {
+    for (const [input, policy, remedy] of [[LINK, "ask", "rerunStay"], [LINK, "follow", "settingsStay"], [`${LINK}/`, "stay", "none"]]) {
         const io = missingTargetIO(policy);
 
-        assertRefused(execute(input, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), stayOffered });
+        assertRefused(execute(input, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), remedy });
         assert.equal(calls(io).includes("launch"), false);
     }
 });
@@ -91,7 +91,7 @@ test("following an indirect link reports the path where resolution encountered a
     for (const [target, links] of [[missingChild, {}], [second, entries]]) {
         const io = missingTargetIO("follow", target, links);
 
-        assertRefused(execute(LINK, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), stayOffered: false });
+        assertRefused(execute(LINK, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), remedy: "settingsStay" });
         assert.equal(calls(io).includes("launch"), false);
     }
 });
