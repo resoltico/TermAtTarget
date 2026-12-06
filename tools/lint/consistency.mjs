@@ -79,13 +79,15 @@ export async function checkPackageName(read = readFromDisk) {
 }
 
 // npm writes the lockfile: CI installs the npm `packageManager` names, and
-// `engines` (with engine-strict) refuses an older one locally. They agree.
+// `engines` (with engine-strict) refuses an older one locally. The documented
+// install command uses the same version.
 export async function checkNpmVersion(read = readFromDisk) {
     const packageJson = await readJson(read, "package.json");
 
     return assertAll("npm versions", [
         extract(String(packageJson.packageManager), /^npm@(?<value>\d+\.\d+\.\d+)$/u, "package.json packageManager"),
-        extract(String(packageJson.engines.npm), /^>=(?<value>\d+\.\d+\.\d+)$/u, "package.json engines.npm")
+        extract(String(packageJson.engines.npm), /^>=(?<value>\d+\.\d+\.\d+)$/u, "package.json engines.npm"),
+        extract(await read("CONTRIBUTING.md"), /^npx -y npm@(?<value>\d+\.\d+\.\d+) ci --ignore-scripts$/mu, "CONTRIBUTING.md install command")
     ]);
 }
 

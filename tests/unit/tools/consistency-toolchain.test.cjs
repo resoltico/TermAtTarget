@@ -84,7 +84,7 @@ test("a language that is not an ECMAScript year is not a target", async () => {
 
 /*
  * npm writes the lockfile, so the npm CI installs (packageManager) and the
- * floor engines enforces locally must name the same version.
+ * floor engines enforces locally must agree with the documented install command.
  */
 
 test("matching npm pins agree and are reported", async () => {
@@ -99,7 +99,7 @@ test("a packageManager and engines floor that disagree are refused, naming both"
 
     await assert.rejects(() => checkNpmVersion(repo), (error) => {
         assert.equal(error.message, "npm versions disagree between files:\n" +
-            "  package.json packageManager: 12.3.0\n  package.json engines.npm: 12.2.1");
+            "  package.json packageManager: 12.3.0\n  package.json engines.npm: 12.2.1\n  CONTRIBUTING.md install command: 12.2.1");
 
         return true;
     });
@@ -115,4 +115,11 @@ test("a pin that is not an exact npm version, or a floor that is not >=, is not 
 
     await assert.rejects(() => checkNpmVersion(fakeRepo({ "package.json": packageJson({ engines: { node: ">=26.8.1", npm: "12.2.1" } }) })),
         /could not find the declared value in package\.json engines\.npm/u);
+});
+
+test("an install command using a different npm version fails the toolchain check", async () => {
+    const { checkNpmVersion } = await loadConsistency();
+    const repo = fakeRepo({ "CONTRIBUTING.md": "# Contributing\n\nnpx -y npm@12.2.0 ci --ignore-scripts\n" });
+
+    await assert.rejects(() => checkNpmVersion(repo), /npm versions disagree[\s\S]*CONTRIBUTING\.md install command: 12\.2\.0/u);
 });
