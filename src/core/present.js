@@ -68,22 +68,29 @@ function escaped(character, hidden) {
     return hidden ? visibleEscape(character) : character;
 }
 
-function present(text, components) {
+function displayText(text, components) {
     const hidden = hiddenMarks(text);
+    const quoted = text.startsWith(QUOTE) || hidden.includes(true) || components.some(hasEdgeSpace);
 
-    if (!text.startsWith(QUOTE) && !hidden.includes(true) && !components.some(hasEdgeSpace)) {
-        return text;
-    }
-
-    return `${QUOTE}${[...text].map((character, index) => escaped(character, hidden[index])).join("")}${QUOTE}`;
+    return { text: quoted ? [...text].map((character, index) => escaped(character, hidden[index])).join("") : text, quoted };
 }
 
+const isolate = (text) => `\u{2068}${text}\u{2069}`;
+const quote = (text, quoted) => quoted ? `${QUOTE}${text}${QUOTE}` : text;
+
 function presentName(name) {
-    return present(name, [name]);
+    const { text, quoted } = displayText(name, [name]);
+
+    return isolate(quote(text, quoted));
 }
 
 function presentPath(path) {
-    return present(path, path.split("/"));
+    const { text, quoted } = displayText(path, path.split("/"));
+    // Isolate names after escaping. A separator and the home marker keep
+    // their position in the surrounding text.
+    const shown = text.split("/").map((part, index) => part === "" || (index === 0 && part === "~") ? part : isolate(part));
+
+    return quote(shown.join("/"), quoted);
 }
 
 /*

@@ -28,16 +28,16 @@ test("a refusal is headed by its own summary", () => {
 });
 
 test("other failures are headed by the general summary", () => {
-    assert.deepEqual(reported(new Error("Unexpected failure.")), [[GENERAL, "Unexpected failure."]]);
-    assert.deepEqual(reported("native text"), [[GENERAL, "native text"]]);
-    assert.deepEqual(reported(null), [[GENERAL, "null"]]);
-    assert.deepEqual(reported({ message: 0 }), [[GENERAL, "[object Object]"]]);
+    assert.deepEqual(reported(new Error("Unexpected failure.")), [[GENERAL, "\u{2068}Unexpected failure.\u{2069}"]]);
+    assert.deepEqual(reported("native text"), [[GENERAL, "\u{2068}native text\u{2069}"]]);
+    assert.deepEqual(reported(null), [[GENERAL, "\u{2068}null\u{2069}"]]);
+    assert.deepEqual(reported({ message: 0 }), [[GENERAL, "\u{2068}[object Object]\u{2069}"]]);
 });
 
 test("full paths in an actual alert expose bidi controls that JSON spelling keeps invisible", () => {
     const path = "/Users/test/\u202Etxt.exe/";
     const refusal = refuse("slashedFile", { path });
-    const expected = '"/Users/test/\\u{202E}txt.exe/" ends in "/", but it names a file, not a folder.';
+    const expected = '"/\u{2068}Users\u{2069}/\u{2068}test\u{2069}/\u{2068}\\u{202E}txt.exe\u{2069}/" ends in "/", but it names a file, not a folder.';
 
     assert.deepEqual(reported(refusal), [["The selected path names a file", expected]]);
     assert.equal(refusal.params.path, path);
@@ -66,10 +66,10 @@ test("native faults keep their specific operation and present path text safely",
 
     assert.deepEqual(failureReport(fault("native", details)), {
         heading: GENERAL,
-        message: 'macOS could not inspect "/a\\u{202E}txt".\n\nDetails from macOS: "Bad \\u{202E}txt" (TestDomain 3).'
+        message: 'macOS could not inspect "/\u{2068}a\\u{202E}txt\u{2069}".\n\nDetails from macOS: \u{2068}"Bad \\u{202E}txt"\u{2069} (\u{2068}TestDomain\u{2069} 3).'
     });
     assert.deepEqual(failureReport(fault("native", { ...DETAILS, description: null, domain: null, code: null })),
-        { heading: GENERAL, message: "macOS could not inspect /x.\n\nmacOS did not provide further details." });
+        { heading: GENERAL, message: "macOS could not inspect /\u{2068}x\u{2069}.\n\nmacOS did not provide further details." });
     assert.deepEqual(failureReport(refuse("aliasTargetMissing", { native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: true })), {
         heading: "The alias's original can't be found",
         message: "Set Finder aliases to Open where it is in the settings to open the folder containing the alias. " +
@@ -80,13 +80,13 @@ test("native faults keep their specific operation and present path text safely",
 test("a pending launch reports deadline, lost observation, and cleanup separately", () => {
     const params = { terminal: "iterm2", path: "/work", cause: null, stopped: true, pid: 12, cleanup: [] };
     const message = (changes) => failureReport(refuse("launchUnconfirmed", { ...params, ...changes })).message;
-    const start = "iTerm2 was asked to open /work. The window may still appear. Term At Target made one attempt.";
+    const start = "iTerm2 was asked to open /\u{2068}work\u{2069}. The window may still appear. Term At Target made one attempt.";
     const deadline = "The request was still pending at the deadline.";
 
     assert.equal(message({}), `${start} ${deadline}`);
     assert.equal(message({ stopped: false }), `${start} ${deadline} open (process 12) was told to stop, but may still be running.`);
     assert.equal(message({ stopped: false, pid: null, cause: { failure: new Error("Lost.") }, cleanup: [new Error("Gone.")] }),
-        `${start} The status of open could not be read. Lost. open was told to stop, but may still be running. Stopping open also failed. Gone.`);
+        `${start} The status of open could not be read. \u{2068}Lost.\u{2069} open was told to stop, but may still be running. Stopping open also failed. \u{2068}Gone.\u{2069}`);
 });
 
 function checkDeclarations(view, sample, variants) {
@@ -164,9 +164,9 @@ test("missing-file recovery identifies the item and only the link target differs
         const report = failureReport(refuse(kind, { path: "/received", native, ...extra }));
 
         assert.equal(report.heading, heading);
-        assert.ok(report.message.includes("/received"), report.message);
+        assert.ok(report.message.includes("/\u{2068}received\u{2069}"), report.message);
         assert.ok(report.message.includes(recovery), report.message);
         assert.doesNotMatch(report.message, /Details from macOS|Folder missing/u);
-        assert.equal(report.message.includes("/target"), kind === "linkTargetMissing");
+        assert.equal(report.message.includes("/\u{2068}target\u{2069}"), kind === "linkTargetMissing");
     }
 });

@@ -48,6 +48,9 @@ function run(argv) {
             setting: "folder", saved: "ASK"
         })));
     }
+    if (mode === "present-path") {
+        return JSON.stringify(JSON.parse(argv[2]).map(__TermAtTarget.presentPath));
+    }
     if (mode === "present") {
         return JSON.stringify(presentMode(JSON.parse(argv[2])));
     }

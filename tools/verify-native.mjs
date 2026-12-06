@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { completeHeadlessCases } from "../tests/integration/headless-cases.mjs";
-import { EXPECTED, NAMES } from "../tests/integration/presentation-corpus.mjs";
+import { EXPECTED_INPUTS, NAMES } from "../tests/integration/presentation-corpus.mjs";
 
 const [, , reportFile, artifactFile, commit] = process.argv;
 const report = JSON.parse(await readFile(reportFile, "utf8"));
@@ -24,9 +24,9 @@ function verifiedSupervisor(supervisor) {
 }
 
 function verifiedPresentation(presentation) {
-    return presentation?.paritySamples === NAMES.length && presentation.expectedSamples === EXPECTED.length &&
+    return presentation?.paritySamples === NAMES.length && presentation.expectedSamples === EXPECTED_INPUTS.length &&
         isDeepStrictEqual(presentation.parityInputs, NAMES) &&
-        isDeepStrictEqual(presentation.expectedInputs, EXPECTED.map(([input]) => input));
+        isDeepStrictEqual(presentation.expectedInputs, EXPECTED_INPUTS);
 }
 
 if (report.result !== "passed" || report.architecture !== "arm64" ||

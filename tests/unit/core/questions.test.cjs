@@ -22,7 +22,7 @@ test("folder and package questions describe where the item came from and offer b
         for (const via of [null, "alias", "symlink"]) {
             assert.deepEqual(folderQuestion(`/Users/test/${name}`, via, "kitty", FILES), {
                 id: "folder",
-                params: { terminal: "kitty", via, subject, name, parent: "~" },
+                params: { terminal: "kitty", via, subject, name: `\u{2068}${name}\u{2069}`, parent: "~" },
                 answers: ["parent", "inside"],
                 usual: "inside"
             });
@@ -35,7 +35,7 @@ test("a failed package lookup leaves the folder's choices available with ordinar
 
     assert.deepEqual(folderQuestion("/work/Demo.app", null, "Terminal", files), {
         id: "folder",
-        params: { terminal: "Terminal", via: null, subject: "folder", name: "Demo.app", parent: "/work" },
+        params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}Demo.app\u{2069}", parent: "/\u{2068}work\u{2069}" },
         answers: ["parent", "inside"],
         usual: "inside"
     });
@@ -45,7 +45,7 @@ test("links offer their own location or their target, naming the link kind", () 
     for (const via of ["alias", "symlink"]) {
         assert.deepEqual(linkQuestion("/work/a\u202E", via, "Terminal", FILES), {
             id: "link",
-            params: { terminal: "Terminal", via, name: '"a\\u{202E}"', parent: "/work" },
+            params: { terminal: "Terminal", via, name: '\u{2068}"a\\u{202E}"\u{2069}', parent: "/\u{2068}work\u{2069}" },
             answers: ["stay", "follow"],
             usual: "follow"
         });

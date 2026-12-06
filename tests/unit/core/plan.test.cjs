@@ -48,7 +48,7 @@ test("asked, the answer decides, and the question says the folder was selected",
 
     assert.equal(destination(selected("/work"), DEFAULTS, ...ports(io)), "/work");
     assert.deepEqual(asked(io, "folder")[0], {
-        id: "folder", params: { terminal: "Terminal", via: null, subject: "folder", name: "work", parent: "/" },
+        id: "folder", params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}work\u{2069}", parent: "/" },
         answers: ["parent", "inside"], usual: "inside"
     });
 
@@ -134,7 +134,7 @@ test("asked, the answer stay does the same, and the question names the kind", ()
 
         io.ask = (question) => {
             assert.equal(question.id, "link");
-            assert.deepEqual(question.params, { via: kind, terminal: "Terminal", name: "broken", parent: "/work" });
+            assert.deepEqual(question.params, { via: kind, terminal: "Terminal", name: "\u{2068}broken\u{2069}", parent: "/\u{2068}work\u{2069}" });
             return "stay";
         };
         assert.equal(destination(selected("/work/broken"), DEFAULTS, io, io), "/work", kind);

@@ -18,12 +18,12 @@ const supervisor = {
     unstartable: "native"
 };
 const { HEADLESS_CASE_IDS } = require("../../tests/integration/headless-cases.mjs");
-const { EXPECTED, NAMES } = require("../../tests/integration/presentation-corpus.mjs");
+const { EXPECTED_INPUTS, NAMES } = require("../../tests/integration/presentation-corpus.mjs");
 const presentation = {
     paritySamples: NAMES.length,
-    expectedSamples: EXPECTED.length,
+    expectedSamples: EXPECTED_INPUTS.length,
     parityInputs: NAMES,
-    expectedInputs: EXPECTED.map(([input]) => input)
+    expectedInputs: EXPECTED_INPUTS
 };
 const evidence = {
     source: { commit, clean: true },

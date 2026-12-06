@@ -23,4 +23,11 @@ export const EXPECTED = Object.freeze( [
     [cp(0x223D, 0xFE01), `"${cp(0x223D)}\\u{FE01}"`],
     [cp(0x915, 0x94D, 0x200D, 0x937), cp(0x915, 0x94D, 0x200D, 0x937)],
     [`pay${ZWJ}ments`, '"pay\\u{200D}ments"']
+].map(([name, expected]) => [name, `\u{2068}${expected}\u{2069}`]));
+
+export const EXPECTED_PATHS = Object.freeze([
+    ["~/א/ב/ג/kid", "~/\u{2068}א\u{2069}/\u{2068}ב\u{2069}/\u{2068}ג\u{2069}/\u{2068}kid\u{2069}"],
+    ["/א 2024 ב/abc/ג", "/\u{2068}א 2024 ב\u{2069}/\u{2068}abc\u{2069}/\u{2068}ג\u{2069}"]
 ]);
+
+export const EXPECTED_INPUTS = Object.freeze([...EXPECTED, ...EXPECTED_PATHS].map(([input]) => input));

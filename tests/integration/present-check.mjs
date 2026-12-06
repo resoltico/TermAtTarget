@@ -5,17 +5,17 @@
  * show.
  */
 import { createRequire } from "node:module";
-import { EXPECTED, NAMES } from "./presentation-corpus.mjs";
+import { EXPECTED, EXPECTED_PATHS, EXPECTED_INPUTS, NAMES } from "./presentation-corpus.mjs";
 
 const require = createRequire(import.meta.url);
-const { presentName } = require("../../src/core/present.js");
-function checkExpected(invoke) {
-    const inputs = EXPECTED.map(([name]) => name);
-    const native = invoke("present", JSON.stringify(inputs));
+const { presentName, presentPath } = require("../../src/core/present.js");
+function checkExpected(invoke, mode, corpus, present) {
+    const inputs = corpus.map(([input]) => input);
+    const native = invoke(mode, JSON.stringify(inputs));
 
-    for (const [index, [name, expected]] of EXPECTED.entries()) {
-        if (native[index] !== expected || presentName(name) !== expected) {
-            throw new Error(`Unexpected rendered name for ${JSON.stringify(name)}. Expected ${JSON.stringify(expected)}.`);
+    for (const [index, [name, expected]] of corpus.entries()) {
+        if (native[index] !== expected || present(name) !== expected) {
+            throw new Error(`Unexpected rendered name or path for ${JSON.stringify(name)}. Expected ${JSON.stringify(expected)}.`);
         }
     }
 }
@@ -39,13 +39,13 @@ export function checkPresentation(invoke) {
     console.log(`PASS: ${NAMES.length} names presented identically by osascript's engine and Node's.`);
 
     checkSettingOptions(invoke);
-    checkExpected(invoke);
-    console.log(`PASS: ${EXPECTED.length} names match the expected display in each engine.`);
+    checkExpected(invoke, "present", EXPECTED, presentName);
+    checkExpected(invoke, "present-path", EXPECTED_PATHS, presentPath);
 
     return {
         paritySamples: native.length,
-        expectedSamples: EXPECTED.length,
+        expectedSamples: EXPECTED_INPUTS.length,
         parityInputs: NAMES,
-        expectedInputs: EXPECTED.map(([input]) => input)
+        expectedInputs: EXPECTED_INPUTS
     };
 }

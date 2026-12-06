@@ -112,7 +112,7 @@ test("Shortcuts receives the rendered report when the alert throws", () => {
     assert.throws(() => withStandIns({
         createMacHost: () => ({ locale: "en", report: () => { throw new Error("no alert"); } }),
         execute: () => ({ kind: "refused", refusal: failure })
-    }, (entry) => entry.run([])), { message: "Term At Target couldn't finish\n\nCannot finish." });
+    }, (entry) => entry.run([])), { message: "Term At Target couldn't finish\n\n\u{2068}Cannot finish.\u{2069}" });
 });
 
 test("Shortcuts receives the original failure if its report cannot be rendered", () => {

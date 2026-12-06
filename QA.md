@@ -87,6 +87,7 @@ QA staging directory named in the diagnostic.
 
 - Invoke the installed Quick Action from Finder and its assigned keyboard shortcut. Check each selection from the [README input table](README.md#what-opens-where) against the shell's physical working directory.
 - Check Return, Esc, Full Keyboard Access, VoiceOver, larger text, and light and dark appearance. Check the reading order and spoken name of a folder with both right-to-left text and ASCII digits. Cancel each question and confirm that the next run opens normally.
+- Select a folder such as `~/…/א/ב/ג/kid` with the folder policy set to Ask each time. Check that the question displays the parent components in order on screen and that VoiceOver reads them in that order.
 - Open Settings from a run with nothing selected. Check that each change saves immediately, Back leaves the current setting alone, and Done closes the list. Use a test preferences domain for unfamiliar saved values.
 
 ## Verification limits
