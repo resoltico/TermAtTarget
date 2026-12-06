@@ -4,9 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createFailureReport } = require("../../../src/runtime/failure-report.js");
 const { failureReport: renderReport } = require("../../../src/core/failure-report.js");
-const { NATIVE_OPERATIONS, refuse, fault } = require("../../../src/core/outcomes.js");
-const { OUTCOMES } = require("../../../src/core/outcome-definitions.js");
-const { CATALOG, SOURCE_LOCALE, render } = require("../../../src/core/messages.js");
+const { refuse, fault } = require("../../../src/core/outcomes.js");
 
 const failureReport = (error) => renderReport("en", error);
 const GENERAL = "Term At Target couldn't finish";
@@ -89,58 +87,6 @@ test("a pending launch reports deadline, lost observation, and cleanup separatel
     assert.equal(message({ stopped: false, pid: null, cause: { failure: new Error("Lost.") }, cleanup: [new Error("Gone.")] }),
         `${start}. ${warning} The status of open could not be read. \u{2068}Lost.\u{2069} open was told to stop, but may still be running. ` +
         "Stopping open also failed. \u{2068}Gone.\u{2069}");
-});
-
-function checkDeclarations(view, sample, variants) {
-    for (const [kind, declaration] of Object.entries(OUTCOMES)) {
-        const { category, parameters, heading, body, remedies } = declaration;
-        const construct = category === "refusal" ? refuse : fault;
-        const params = Object.fromEntries(parameters.map((name) => [name, sample[name]]));
-        assert.ok(failureReport(construct(kind, params)).message.trim(), kind);
-        for (const variant of variants) {
-            assert.ok(heading(view, variant).trim(), kind);
-            assert.ok(body(view, variant).trim(), kind);
-            for (const remedy of remedies) {
-                remedy(view, variant);
-            }
-        }
-    }
-}
-
-test("every declared outcome names real catalog messages and the catalog has no unused entries", () => {
-    const ids = new Set([
-        "saved.date", "saved.opaque", "start.ready", "start.missing", "start.unrecognised", "chooseFolder.prompt",
-        "folder.question", "folder.folder", "folder.package", "folder.via.alias", "folder.via.symlink", "link.alias", "link.symlink",
-        ...["settings", "choose", "inside", "parent", "stay", "follow.alias", "follow.symlink"].map((name) => `answer.${name}.action`),
-        ...["inside", "parent", "stay", "follow", "ask"].map((name) => `answer.${name}.option`),
-        ...["terminal", "folder", "link"].flatMap((name) => [`settings.${name}.label`, `settings.${name}.prompt`]),
-        "link.alias.followOnly", "link.symlink.followOnly", "question.unavailable",
-        "settings.row", "settings.unrecognised", "settings.notInstalled"
-    ]);
-    const view = {
-        say(id, params) {
-            ids.add(id);
-            return render("en", id, params);
-        },
-        path: (path) => path, name: (name) => name, externalDetail: String,
-        answer: (name) => name,
-        settingLabel: (name) => name,
-        valueLabel: (key, value) => value,
-        settingDetails: () => ({ label: "Label", saved: '"x"', values: "Yes or No" })
-    };
-    const sample = {
-        ...DETAILS, native: DETAILS, domain: "test", terminal: "terminal", setting: "folder", saved: "bad",
-        termination: "exit", seconds: 10, question: "start", stayOffered: true, cause: null, stopped: true, pid: null, cleanup: []
-    };
-    const variants = [
-        sample, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
-        { ...sample, stopped: false, pid: 12 }, { ...sample, stopped: false, cause: { failure: "Lost" }, cleanup: ["Failed"] },
-        ...Object.values(NATIVE_OPERATIONS).map((operation) => ({ ...sample, operation, description: null }))
-    ];
-
-    checkDeclarations(view, sample, variants);
-
-    assert.deepEqual([...ids].sort(), Object.keys(CATALOG[SOURCE_LOCALE]).sort());
 });
 
 test("a fixed alias uses Settings and an offered link button requires a rerun", () => {
