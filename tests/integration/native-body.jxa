@@ -150,6 +150,11 @@ function run(argv) {
     check([base + "/relative-link/"], "inside", "stay", base, "a-slashed-link-to-a-folder-still-opens-where-the-link-sits");
     check([ObjC.unwrap(reference.absoluteString)], "ask", "ask", base, "a-file-reference-url-written-as-text-opens-where-it-refers");
     check([base + "/chain-32-0"], "inside", "follow", base + "/folder", "32-link-chain-opens");
+    const mixedWithin = base + "/step".repeat(31);
+    const mixedOver = base + "/step".repeat(32);
+    check([mixedWithin + "/last-absolute"], "inside", "follow", base + "/folder", "32-mixed-absolute-opens");
+    check([mixedWithin + "/last-relative"], "inside", "follow", base + "/folder", "32-mixed-relative-opens");
+    check([mixedOver + "/last-absolute"], "inside", "stay", mixedOver, "mixed-stay-keeps-prefix-spelling");
     const count = opened.length;
     const configured = planned("inside", "follow");
     function refused(input, configured, kind, label, expectedPath) {
@@ -162,6 +167,8 @@ function run(argv) {
     refused(["file://" + base + "/lexical%252F/%2e%2e/child.txt"], configured,
         "pathDotComponent", "encoded-dot-component-refused-before-filesystem-traversal");
     refused([base + "/file.txt/"], configured, "slashedFile", "a-path-ending-in-cannot-name-a-file");
+    refused([mixedOver + "/last-absolute"], configured, "tooManyLinks", "33-mixed-absolute-is-refused", mixedOver + "/last-absolute");
+    refused([mixedOver + "/last-relative"], configured, "tooManyLinks", "33-mixed-relative-is-refused", mixedOver + "/last-relative");
     refused([base + "/chain-33-0"], configured, "tooManyLinks", "33-link-chain-is-refused", base + "/chain-33-0");
     refused([base + "/chain-39-0/child.txt"], configured, "tooManyLinks", "39-link-component-is-refused", base + "/chain-39-0/child.txt");
     refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");

@@ -42,7 +42,7 @@ test("a folder with no usable answer is refused before asking", () => {
 test("a link can offer only Follow without resolving the target or suggesting Stay on failure", () => {
     const parent = "/work/$parent";
     const link = `${parent}/link`;
-    const io = fixture({ [link]: { kind: "symlink" } }, {
+    const io = fixture({ [parent]: directory, [link]: { kind: "symlink" } }, {
         ask(question) {
             assert.deepEqual(question.answers, ["follow"]);
             assert.equal(question.omission.answer, "stay");

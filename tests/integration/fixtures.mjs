@@ -23,6 +23,9 @@ async function prepareLinkLimits(temp) {
         }
     }
 
+    await symlink(".", path.join(temp, "step"));
+    await symlink(path.join(temp, "folder"), path.join(temp, "last-absolute"));
+    await symlink("folder", path.join(temp, "last-relative"));
     await symlink("cycle-b", path.join(temp, "cycle-a"));
     await symlink("cycle-a", path.join(temp, "cycle-b"));
 }

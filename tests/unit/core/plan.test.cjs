@@ -95,7 +95,7 @@ test("the filesystem is asked through files, and the person through ask", () => 
     const person = fixture();
 
     assert.equal(destination(selected("/work/a"), DEFAULTS, fs, person), "/work");
-    assert.deepEqual(calls(fs), ["inspect", "validate", "inspect", "resolveAlias", "inspect", "validate", "validate"]);
+    assert.deepEqual(calls(fs), ["inspect", "validate", "inspect", "inspect", "resolveAlias", "inspect", "validate", "validate"]);
     assert.deepEqual(calls(person), ["ask:link", "ask:folder"]);
 });
 

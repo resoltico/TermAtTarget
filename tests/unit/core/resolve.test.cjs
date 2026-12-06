@@ -128,6 +128,30 @@ test("relative and absolute links and mixed alias chains reach the same file", (
     }
 });
 
+test("a link prefix and the final link share the Darwin traversal budget", () => {
+    const within = `/work${"/step".repeat(31)}/last`;
+    const over = `/work${"/step".repeat(32)}/last`;
+
+    for (const target of ["/work/goal", "goal"]) {
+        const io = fixture({ "/work/step": link("."), [within]: link(target), [over]: link(target), "/work/goal": directory });
+
+        assert.deepEqual(resolveTarget(within, io), { path: "/work/goal", facts: directory });
+        assert.throws(() => resolveTarget(over, io), { kind: "tooManyLinks", params: { path: over } });
+    }
+});
+
+test("an alias target prefix counts against the budget but keeps its handoff spelling", () => {
+    const within = `/work${"/step".repeat(31)}/goal`;
+    const over = `/work${"/step".repeat(32)}/goal`;
+    const io = fixture({
+        "/work/step": link("."), [within]: directory, [over]: directory,
+        "/a": alias(within), "/b": alias(over)
+    });
+
+    assert.deepEqual(resolveTarget("/a", io), { path: within, facts: directory });
+    assert.throws(() => resolveTarget("/b", io), { kind: "tooManyLinks", params: { path: "/b" } });
+});
+
 test("an alias target is held to the path rules", () => {
     assert.throws(() => resolveTarget("/a", fixture({ "/a": alias("relative") })), { kind: "pathRelative", params: {} });
 });

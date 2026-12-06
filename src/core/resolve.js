@@ -90,7 +90,7 @@ function physicalPath(rawPath, io, budget = { links: 0, selected: rawPath }) {
  * neither. A symbolic link is read before the budget is spent, so a link that
  * cannot be read says so rather than being counted against the cycle limit.
  */
-function nextHop(path, facts, walk) {
+function nextHop(path, parent, facts, walk) {
     if (facts.kind === "alias") {
         spendLink(walk.budget);
         return absolutePath(walk.io.resolveAlias(path));
@@ -101,7 +101,7 @@ function nextHop(path, facts, walk) {
 
         spendLink(walk.budget);
 
-        return physicalPath(target.startsWith("/") ? target : `${parentPath(path)}/${target}`, walk.io, walk.budget);
+        return physicalPath(target.startsWith("/") ? target : `${parent}/${target}`, walk.io, walk.budget);
     }
 
     return null;
@@ -113,7 +113,10 @@ function resolveTarget(selected, io) {
 
     for (;;) {
         const facts = io.inspect(path);
-        const next = nextHop(path, facts, walk);
+        // Inspecting a leaf lets the filesystem resolve its prefix implicitly.
+        // Count that prefix in this walk even if the leaf has an absolute target.
+        const parent = physicalPath(parentPath(path), io, walk.budget);
+        const next = nextHop(path, parent, facts, walk);
 
         if (next === null) {
             return { path, facts };
