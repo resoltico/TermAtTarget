@@ -20,6 +20,7 @@ function quietResolution(ns) {
 
 // Foundation reports Cocoa code 4 for a Finder alias with a missing target.
 const ALIAS_TARGET_NOT_FOUND = 4;
+const ALIAS_BOOKMARK_READ_DENIED = 513;
 
 function aliasBookmark(bridge, path) {
     const { ns } = bridge;
@@ -27,7 +28,11 @@ function aliasBookmark(bridge, path) {
     const bookmark = ns.NSURL.bookmarkDataWithContentsOfURLError(ns.NSURL.fileURLWithPath(path), error);
 
     if (isNil(bookmark)) {
-        throw filesystemFailure(bridge, NATIVE_OPERATIONS.RESOLVE_ALIAS, path, error);
+        const failure = filesystemFailure(bridge, NATIVE_OPERATIONS.RESOLVE_ALIAS, path, error);
+
+        // macOS 27.2.1, 2026-12-06: reading a mode-000 alias returns Cocoa 513
+        // ("no permission to save"), even though this call only reads the file.
+        throw isCocoaError(failure, ALIAS_BOOKMARK_READ_DENIED) ? fault("permissionDenied", failure.params) : failure;
     }
 
     return bookmark;
@@ -39,11 +44,13 @@ function resolveAlias(bridge, path) {
     const { ns, objc } = bridge;
     const bookmark = aliasBookmark(bridge, path);
     const error = bridge.outParameter();
+    // On macOS 27.2.1 (2026-12-06), $() in the unused BOOL* slot crashes JXA
+    // when Foundation writes that a bookmark is stale. Pass a null pointer.
     const url = ns.NSURL.URLByResolvingBookmarkDataOptionsRelativeToURLBookmarkDataIsStaleError(
         bookmark,
         quietResolution(ns),
         bridge.outParameter(),
-        bridge.outParameter(),
+        null,
         error
     );
 

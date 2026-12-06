@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { resolveAlias, readLink, canEnter, canRead } = require("../../../src/runtime/links.js");
-const { fakeFoundation } = require("./fake-foundation.cjs");
+const { fakeFoundation, nativeError, box, nil } = require("./fake-foundation.cjs");
 
 /*
  * Where an alias or a symbolic link points, read without side effects: no
@@ -16,12 +16,12 @@ test("an alias resolves to its target's path", () => {
     assert.equal(resolveAlias(bridge, "/alias"), "/folder");
 });
 
-test("an alias is resolved without UI and without mounting, both at once", () => {
+test("bookmark resolution uses both quiet options and a null staleness pointer", () => {
     const { bridge, calls, made } = fakeFoundation();
 
     resolveAlias(bridge, "/alias");
     // NSURLBookmarkResolutionWithoutUI (256) and WithoutMounting (512), together.
-    assert.deepEqual(calls, [["bookmark", "/alias"], ["resolve", "/alias", 768, made[2], made[3], made[1]]]);
+    assert.deepEqual(calls, [["bookmark", "/alias"], ["resolve", "/alias", 768, made[2], null, made[1]]]);
     assert.equal(new Set(made).size, made.length);
 });
 
@@ -38,6 +38,35 @@ test("a missing alias file stops at the bookmark read", () => {
         kind: "fileMissing", params: { operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 260, description: "bookmark error" }
     });
     assert.deepEqual(calls, [["bookmark", "/alias"]]);
+});
+
+test("Cocoa 513 while reading the bookmark classifies an alias read denial", () => {
+    const { bridge, calls } = fakeFoundation({ "/alias": { bookmarkError: "513" } });
+
+    assert.throws(() => resolveAlias(bridge, "/alias"), { kind: "permissionDenied", params: {
+        operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 513, description: "bookmark error"
+    } });
+    assert.deepEqual(calls, [["bookmark", "/alias"]]);
+});
+
+test("Cocoa 513 during resolution keeps its native classification", () => {
+    const { bridge } = fakeFoundation({ "/alias": { targetError: true, targetErrorCode: "513" } });
+
+    assert.throws(() => resolveAlias(bridge, "/alias"), { kind: "native", params: {
+        operation: "resolveAlias", path: "/alias", domain: "NSCocoaErrorDomain", code: 513, description: "target error"
+    } });
+});
+
+test("513 in a different domain stays native when reading an alias bookmark", () => {
+    const { bridge } = fakeFoundation();
+    bridge.ns.NSURL.bookmarkDataWithContentsOfURLError = (url, error) => {
+        Object.assign(error, nativeError("bookmark error", "513"), { domain: box("TestDomain") });
+        return nil;
+    };
+
+    assert.throws(() => resolveAlias(bridge, "/alias"), { kind: "native", params: {
+        operation: "resolveAlias", path: "/alias", domain: "TestDomain", code: 513, description: "bookmark error"
+    } });
 });
 
 test("Cocoa 260 during bookmark resolution retains its missing-file classification", () => {

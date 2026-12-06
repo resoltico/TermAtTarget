@@ -9,7 +9,7 @@ const { fault } = require("../core/outcomes.js");
  * than four arguments, so each adapter's signature says what it needs beyond
  * the bridge.
  *
- * An out-parameter is made with $() rather than Ref(). Measured on macOS:
+ * An NSError out-parameter is made with $() rather than Ref(). Measured on macOS:
  * reading an NSError back out of a Ref() after a failing Foundation call
  * crashes osascript outright -- SIGSEGV, no message, five runs in five -- and
  * reduces to thirty lines with no bundler involved. Whether the read happens

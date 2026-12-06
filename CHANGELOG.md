@@ -4,7 +4,7 @@
 
 - Apply one 32-hop limit to Finder aliases, symbolic links, mixed chains, and links in path prefixes. Name the selected path when the limit is reached.
 - Refuse folders Ghostty cannot read. Folder and link questions omit unavailable destinations and explain why when one choice remains.
-- Explain macOS access denials and how to check privacy settings. If the alert cannot open, pass its readable text to Shortcuts.
+- Explain macOS access denials, including unreadable Finder aliases, and how to check privacy settings. If the alert cannot open, pass its readable text to Shortcuts.
 - Classified missing-item alerts drop the macOS details retained since 3.0.0. Link alerts identify the missing path encountered during resolution.
 - Show accepted syntax for malformed file URLs and give recovery guidance when an item or destination cannot be found.
 - Isolate displayed names and path components to keep right-to-left text in reading order.

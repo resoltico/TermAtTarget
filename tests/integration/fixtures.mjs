@@ -4,7 +4,7 @@
  * folder, and nothing outside it is touched.
  */
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile, symlink, chmod } from "node:fs/promises";
+import { mkdir, writeFile, symlink, chmod, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const HOSTILE = "odd ' \n$`;&\u{1F600}";
@@ -50,6 +50,27 @@ export async function prepareFixtures(temp) {
 
     // A folder that exists and cannot be entered: no search permission.
     await chmod(path.join(temp, "locked"), UNSEARCHABLE_FOLDER);
+}
+
+export async function prepareChangedAliases(temp, makeAlias) {
+    const original = path.join(temp, "bookmark-original");
+    const link = path.join(temp, "bookmark-link");
+
+    await mkdir(original);
+    makeAlias(original, path.join(temp, "alias-to-moved-folder"));
+    await rename(original, path.join(temp, "bookmark-moved"));
+
+    await symlink("folder", link);
+    makeAlias(link, path.join(temp, "alias-to-recreated-link"));
+    await unlink(link);
+    await symlink("elsewhere", link);
+}
+
+export async function prepareUnreadableAlias(temp, makeAlias) {
+    const unreadable = path.join(temp, "unreadable-alias");
+
+    makeAlias(path.join(temp, "folder"), unreadable);
+    await chmod(unreadable, 0);
 }
 
 // So the tree can be removed: an unsearchable folder cannot be emptied.

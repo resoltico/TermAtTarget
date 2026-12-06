@@ -165,6 +165,9 @@ function run(argv) {
     check([$.NSURL.fileURLWithPath(base + "/relative-link")], "inside", "follow", base + "/folder", "a-url-for-a-link-to-a-folder-slash-and-all");
     check([base + "/folder-alias"], "inside", "follow", base + "/folder", "alias-followed-to-a-directory");
     check([base + "/file-alias"], "ask", "follow", base, "alias-followed-to-a-file-s-folder");
+    check([base + "/alias-to-moved-folder"], "inside", "follow", base + "/bookmark-moved", "alias-follows-a-moved-folder");
+    check([base + "/alias-to-recreated-link"], "inside", "follow", base + "/elsewhere", "alias-follows-a-recreated-symlink");
+    check([base + "/unreadable-alias"], "inside", "stay", base, "unreadable-alias-stay-opens-the-parent");
     check([base + "/broken-alias"], "ask", "stay", base, "broken-alias-opens-where-it-is");
     check([base + "/broken-link"], "ask", "stay", base, "broken-symlink-own-location");
     check([base + "/relative-link"], "inside", "follow", base + "/folder", "relative-symlink-followed");
@@ -205,6 +208,17 @@ function run(argv) {
     refused([base + "/chain-39-0/child.txt"], configured, "tooManyLinks", "39-link-component-is-refused", base + "/chain-39-0/child.txt");
     refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
     refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
+
+    const unreadableAlias = base + "/unreadable-alias";
+    fails(function () { host.files.resolveAlias(unreadableAlias); }, function (error) {
+        return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 513;
+    }, "unreadable-alias-bookmark-code-is-classified");
+    const denied = __TermAtTarget.execute(unreadableAlias, configured);
+    insist(denied.kind === "refused" && denied.refusal.kind === "locationUnreadable" &&
+        denied.refusal.params.path === unreadableAlias && opened.length === count, "alias bookmark denial must refuse before launch");
+    const denialReport = __TermAtTarget.failureReport("en", denied.refusal);
+    record(denialReport.heading === "Term At Target can't read this location" &&
+        !/\bsave\b|Details from macOS/i.test(denialReport.message), "unreadable-alias-follow-explains-read-denial");
 
     refused([base + "/alias-hop-1"], configured, "tooManyLinks", "33-alias-hops-are-refused", base + "/alias-hop-1");
     refused([base + "/step/alias-hop-2"], configured, "tooManyLinks", "one-symlink-and-32-aliases-are-refused", base + "/step/alias-hop-2");

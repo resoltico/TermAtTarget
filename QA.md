@@ -39,8 +39,9 @@ file and folder destinations, and refusal and fault kinds. A missing item and
 an unsearchable parent exercise distinct native error codes. Link fixtures
 exercise the 32-hop boundary for symbolic links, real Finder aliases and mixed
 chains, kernel ELOOP classification, and a real two-alias cycle. The suite
-checks the immediate bookmark target and that staying at a cyclic alias opens
-its parent. A folder renamed while its question is open exercises destination
+checks the immediate bookmark target, follows bookmarks after a folder rename
+or symlink replacement, and verifies that staying at a cyclic or unreadable
+alias opens its parent. A folder renamed while its question is open exercises destination
 validation. The suite verifies that
 resolving an alias to an ejected volume leaves the volume detached. It also
 checks helper exit, signal death, deadline and cleanup on real processes, compares name and path
@@ -97,7 +98,8 @@ QA staging directory named in the diagnostic.
   Ghostty should refuse it before launch. The other apps should reach it.
 - In the QA shortcut, measure the native error domain and code after revoking
   privacy access to a protected fixture, then record where macOS restores
-  access. The Cocoa 257 case in the headless suite measures filesystem permissions.
+  access. The Cocoa 257 and alias bookmark Cocoa 513 cases in the headless
+  suite measure POSIX permissions.
 - Open Settings from a run with nothing selected. Check that each change saves immediately, Back leaves the current setting alone, and Done closes the list. Use a test preferences domain for unfamiliar saved values.
 
 ## Verification limits
