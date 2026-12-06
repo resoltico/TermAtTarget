@@ -57,7 +57,7 @@ Choose Done to close Settings. Available settings:
     Terminal app:                       Terminal / Ghostty / iTerm2 / kitty
     When a folder is selected:          Ask each time / Open inside /
                                         Open in parent
-    When a Finder alias is selected:    Ask each time / Follow the alias /
+    When an alias or link is selected:    Ask each time / Follow it /
                                         Open where it is
 
 The defaults are Terminal and Ask each time for folders and Finder aliases.

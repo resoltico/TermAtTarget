@@ -83,7 +83,7 @@ const OUTCOMES = Object.freeze({
     itemGone: refusal([], message("selectedItemMissing.summary"), message("itemGone.message")),
     unusableInput: simpleRefusal("unusableInput"),
     aliasTargetMissing: refusal(["native", "stayOffered"], message("aliasTargetMissing.summary"),
-        message("aliasTargetMissing.message", (params, view) => ({ option: view.valueLabel("link", LINK.STAY) })), stayRemedy, changeSettings),
+        message("aliasTargetMissing.message", (params, view) => ({ label: view.settingLabel("link"), option: view.valueLabel("link", LINK.STAY) })), stayRemedy, changeSettings),
     locationUnreadable: refusal(["path"],
         message("permissionDenied.summary"), message("permissionDenied.message", showPath), message("permissionDenied.settings")),
     aliasTargetNotLocal: pathRefusal("aliasTargetNotLocal"),

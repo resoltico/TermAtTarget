@@ -76,7 +76,7 @@ saving. Choose **Done** to close Settings. [Input setup](INSTALL.txt)
 | --- | --- | --- |
 | Terminal app | Terminal, or Ghostty, iTerm2 or kitty when installed | Terminal |
 | When a folder is selected | Ask each time, Open inside, Open in parent | Ask each time |
-| When a Finder alias is selected | Ask each time, Follow the alias, Open where it is | Ask each time |
+| When an alias or link is selected | Ask each time, Follow it, Open where it is | Ask each time |
 
 macOS locates each terminal app by its bundle identifier. If a saved app
 is unavailable, the settings list marks it "(not installed)". Open a newly

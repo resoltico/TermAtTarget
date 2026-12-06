@@ -47,11 +47,11 @@ test("full paths in an actual alert expose bidi controls that JSON spelling keep
 
 test("unrecognised settings report the labels and how to change the value", () => {
     assert.deepEqual(failureReport(refuse("settingUnrecognised", { setting: "link", saved: "unknown" })), {
-        heading: "The saved value of “When a Finder alias is selected” isn't recognised",
-        message: `The saved value of “When a Finder alias is selected”, "unknown", isn't one of Ask each time, Follow the alias, or Open where it is. ${HINT}`
+        heading: "The saved value of “When an alias or link is selected” isn't recognised",
+        message: `The saved value of “When an alias or link is selected”, "unknown", isn't one of Ask each time, Follow it, or Open where it is. ${HINT}`
     });
     assert.equal(failureReport(refuse("settingUnrecognised", { setting: "link", saved: 123 })).message,
-        `The saved value of “When a Finder alias is selected”, 123, isn't one of Ask each time, Follow the alias, or Open where it is. ${HINT}`);
+        `The saved value of “When an alias or link is selected”, 123, isn't one of Ask each time, Follow it, or Open where it is. ${HINT}`);
 });
 
 test("a relative path alert asks for an absolute replacement", () => {
@@ -72,7 +72,7 @@ test("native faults keep their specific operation and present path text safely",
         { heading: GENERAL, message: "macOS could not inspect /\u{2068}x\u{2069}.\n\nmacOS did not provide further details." });
     assert.deepEqual(failureReport(refuse("aliasTargetMissing", { native: { ...DETAILS, operation: "resolveAlias" }, stayOffered: true })), {
         heading: "The alias's original can't be found",
-        message: "Set Finder aliases to Open where it is in the settings to open the folder containing the alias. " +
+        message: "Set “When an alias or link is selected” to Open where it is in Settings to open the folder containing the alias. " +
             `Run Term At Target again and choose Open Where It Is to open the folder containing the link. ${HINT}`
     });
 });
@@ -148,7 +148,7 @@ test("a fixed alias uses Settings and an offered link button requires a rerun", 
     const typed = (stayOffered) => failureReport(refuse("linkTargetMissing", { path: "/link", native: DETAILS, stayOffered }));
 
     assert.doesNotMatch(alias.message, /choose Open Where It Is/iu);
-    assert.match(alias.message, /Set Finder aliases to Open where it is in the settings/u);
+    assert.match(alias.message, /Set “When an alias or link is selected” to Open where it is in Settings/u);
     assert.match(typed(true).message, /Run Term At Target again and choose Open Where It Is/u);
     assert.doesNotMatch(typed(false).message, /choose Open Where It Is/iu);
 });

@@ -34,7 +34,7 @@ test("the list shows each setting with what it is set to, the first one selected
 
     assert.equal(createSettingsScreen(app, "en").pickSetting(ROWS), "folder");
     assert.deepEqual(app.asked[0], {
-        items: ["Terminal app: Ghostty", "When a folder is selected: Ask each time", "When a Finder alias is selected: Open where it is"],
+        items: ["Terminal app: Ghostty", "When a folder is selected: Ask each time", "When an alias or link is selected: Open where it is"],
         options: {
             withTitle: "Term At Target Settings",
             withPrompt: "Choose a setting to change:",
@@ -58,7 +58,7 @@ test("a saved value that is not recognised is shown as that, escaped like any na
     assert.deepEqual(app.asked[0].items, [
         "Terminal app: not recognised (\"xterm\")",
         "When a folder is selected: not recognised (a date, 2026-01-01T00:00:00.000Z)",
-        "When a Finder alias is selected: not recognised (\"a\\u{202E}b\")"
+        "When an alias or link is selected: not recognised (\"a\\u{202E}b\")"
     ]);
 });
 
@@ -69,7 +69,7 @@ test("the setting picked last stays selected, and an unknown one selects the fir
     screen.pickSetting(ROWS, "link");
     screen.pickSetting(ROWS, "nothing");
     assert.deepEqual(app.asked.map(({ options }) => options.defaultItems), [
-        ["When a Finder alias is selected: Open where it is"], ["Terminal app: Ghostty"]
+        ["When an alias or link is selected: Open where it is"], ["Terminal app: Ghostty"]
     ]);
 });
 
@@ -111,8 +111,8 @@ test("terminal apps are listed by name, and a link's values in a link's words", 
     assert.deepEqual(terminal.asked[0].items, ["Terminal", "Ghostty"]);
     assert.equal(terminal.asked[0].options.withPrompt, "Open folders in:");
     assert.equal(createSettingsScreen(link, "en").pickValue("link", ["ask", "follow", "stay"], "ask"), "ask");
-    assert.deepEqual(link.asked[0].items, ["Ask each time", "Follow the alias", "Open where it is"]);
-    assert.equal(link.asked[0].options.withPrompt, "When a Finder alias is selected:");
+    assert.deepEqual(link.asked[0].items, ["Ask each time", "Follow it", "Open where it is"]);
+    assert.equal(link.asked[0].options.withPrompt, "When an alias or link is selected:");
 });
 
 test("with no current value among those offered, nothing is selected", () => {
