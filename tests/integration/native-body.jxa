@@ -24,9 +24,7 @@ function run(argv) {
         return JSON.stringify({ alias: argv[3] });
     }
     if (mode === "terminal") {
-        __TermAtTarget.validateDirectory(argv[2], host.files, __TermAtTarget.terminalApp(argv[3]));
-        host.terminals.launch({ terminal: argv[3], path: argv[2] });
-        return JSON.stringify({ handedToOpen: true });
+        return JSON.stringify(terminalMode(host, argv[2], argv[3]));
     }
     if (mode === "terminal-selection") {
         const ports = Object.assign({}, host, {
@@ -151,17 +149,34 @@ function run(argv) {
     check(["/"], "ask", "ask", "/", "root-opens-without-a-folder-question");
     check([base + "/relative-link/"], "inside", "stay", base, "a-slashed-link-to-a-folder-still-opens-where-the-link-sits");
     check([ObjC.unwrap(reference.absoluteString)], "ask", "ask", base, "a-file-reference-url-written-as-text-opens-where-it-refers");
+    check([base + "/chain-32-0"], "inside", "follow", base + "/folder", "32-link-chain-opens");
     const count = opened.length;
     const configured = planned("inside", "follow");
-    function refused(input, configured, kind, label) {
+    function refused(input, configured, kind, label, expectedPath) {
         const outcome = __TermAtTarget.execute(__TermAtTarget.readSelection(input, configured.files), configured);
-        record(outcome.kind === "refused" && outcome.refusal.kind === kind, label);
+        record(outcome.kind === "refused" && outcome.refusal.kind === kind &&
+            (expectedPath === undefined || outcome.refusal.params.path === expectedPath), label);
     }
     fails(function () { __TermAtTarget.readSelection([base + "/file.txt", base + "/folder"], host.files); },
         kindIs("multipleSelection"), "multiple-selection-rejected-before-path-conversion");
     refused(["file://" + base + "/lexical%252F/%2e%2e/child.txt"], configured,
         "pathDotComponent", "encoded-dot-component-refused-before-filesystem-traversal");
     refused([base + "/file.txt/"], configured, "slashedFile", "a-path-ending-in-cannot-name-a-file");
+    refused([base + "/chain-33-0"], configured, "tooManyLinks", "33-link-chain-is-refused", base + "/chain-33-0");
+    refused([base + "/chain-39-0/child.txt"], configured, "tooManyLinks", "39-link-component-is-refused", base + "/chain-39-0/child.txt");
+    refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
+    refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
+
+    // On macOS 27.2.1 (2026-12-06), mutual Finder bookmarks return Cocoa 260
+    // with empty userInfo before yielding a hop. Keep the two native alias
+    // classifications and supply the cyclic hops at the resolver port.
+    const cyclicAlias = planned("inside", "follow");
+    cyclicAlias.files = Object.assign({}, cyclicAlias.files, {
+        resolveAlias: function (path) {
+            return path === base + "/folder-alias" ? base + "/file-alias" : base + "/folder-alias";
+        }
+    });
+    refused([base + "/folder-alias"], cyclicAlias, "tooManyLinks", "alias-cycle-exhausts-the-budget", base + "/folder-alias");
     refused([base + "/cycle"], configured, "tooManyLinks", "symlink-cycle-rejected-at-the-traversal-limit");
     refused([base + "/link-to-file/"], configured, "slashedLinkToFile", "a-slashed-link-to-a-file-is-refused");
     refused([base + "/link-to-alias/"], configured, "slashedLinkToFile", "a-slashed-link-to-a-finder-alias-is-refused");

@@ -14,6 +14,19 @@ const INFO_PLIST = '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><
 const PRIVATE_FOLDER = 0o700;
 const UNSEARCHABLE_FOLDER = 0o600;
 
+async function prepareLinkLimits(temp) {
+    for (const length of [32, 33, 39]) {
+        for (let hop = 0; hop < length; hop += 1) {
+            const target = hop + 1 === length ? "folder" : `chain-${length}-${hop + 1}`;
+
+            await symlink(target, path.join(temp, `chain-${length}-${hop}`));
+        }
+    }
+
+    await symlink("cycle-b", path.join(temp, "cycle-a"));
+    await symlink("cycle-a", path.join(temp, "cycle-b"));
+}
+
 export async function prepareFixtures(temp) {
     for (const name of ["folder", "elsewhere/deep", "elsewhere/goal", "physical%20", "Demo.app/Contents", HOSTILE, "locked"]) {
         await mkdir(path.join(temp, name), { recursive: true });
@@ -29,6 +42,8 @@ export async function prepareFixtures(temp) {
         ["physical%20", "lexical%2F"], ["elsewhere/deep", "shortcut"], ["shortcut/../goal", "ordered-link"]]) {
         await symlink(target, path.join(temp, name));
     }
+
+    await prepareLinkLimits(temp);
 
     // A folder that exists and cannot be entered: no search permission.
     await chmod(path.join(temp, "locked"), UNSEARCHABLE_FOLDER);

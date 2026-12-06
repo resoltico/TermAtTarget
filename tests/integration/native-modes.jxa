@@ -28,6 +28,24 @@ function superviseMode(bridge, files, base) {
     };
 }
 
+/* Run the real workflow, counting calls to the launch port. */
+function terminalMode(host, path, id) {
+    "use strict";
+    let launches = 0;
+    const ports = Object.assign({}, host, {
+        preferences: { load: function () { return { terminal: id, folder: "inside", link: "follow" }; } },
+        terminals: {
+            isInstalled: host.terminals.isInstalled,
+            launch: function (request) {
+                launches += 1;
+                return host.terminals.launch(request);
+            }
+        }
+    });
+    const result = __TermAtTarget.execute(path, ports);
+    return { kind: result.kind, refusal: result.refusal?.kind, launches: launches };
+}
+
 /* Each question, shown by the real Standard Additions with exactly the
  * options the artifact passes, plus a one-second limit so nobody has to
  * answer. Timing out is not one of the offered buttons, so the artifact must

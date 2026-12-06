@@ -33,15 +33,17 @@ export function decodeLsofName(name) {
 
 // Every process's working directory, as { pid, cwd } pairs.
 function workingDirectories() {
-    const listed = spawnSync("/usr/sbin/lsof", ["-a", "-d", "cwd", "-Fpn"], { encoding: "utf8" });
+    const listed = spawnSync("/usr/sbin/lsof", ["-a", "-d", "cwd", "-Fpcn"], { encoding: "utf8" });
     const found = [];
-    let pid = null;
+    let current = null;
 
     for (const line of listed.stdout.split("\n")) {
         if (line.startsWith("p")) {
-            pid = Number(line.slice(1));
-        } else if (line.startsWith("n") && pid !== null) {
-            found.push({ pid, cwd: decodeLsofName(line.slice(1)) });
+            current = { pid: Number(line.slice(1)), command: "" };
+        } else if (line.startsWith("c")) {
+            current.command = line.slice(1);
+        } else if (line.startsWith("n") && current !== null && /^-?(?:zsh|bash|fish|sh)$/u.test(current.command)) {
+            found.push({ pid: current.pid, cwd: decodeLsofName(line.slice(1)) });
         }
     }
 
