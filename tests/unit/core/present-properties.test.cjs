@@ -17,8 +17,9 @@ const cp = (...points) => String.fromCodePoint(...points);
 // Characters that could mislead, drawn on purpose alongside anything at all.
 const RISKY = fc.constantFrom(
     "\n", "\t", cp(0), cp(0x7F), cp(0x85), cp(0xA0), cp(0xAD), cp(0x34F), cp(0x61C), cp(0x200B), cp(0x200D),
-    cp(0x200E), cp(0x2028), cp(0x202E), cp(0x2066), cp(0xFE0F), cp(0xFEFF), cp(0x3164), cp(0xE0041), " ", "\"", "\\"
+    cp(0x200E), cp(0x2028), cp(0x202E), cp(0x2066), cp(0x2068), cp(0x2069), cp(0xFE0F), cp(0xFEFF), cp(0x3164), cp(0xE0041), " ", "\"", "\\"
 );
+const content = (name) => presentName(name).slice(1, -1);
 const NAME = fc.array(fc.oneof(fc.string({ unit: "grapheme", maxLength: 3 }), RISKY), { minLength: 1 })
     .map((parts) => parts.join(""))
     .filter((name) => name.length > 0);
@@ -28,13 +29,13 @@ const ALWAYS_SHOWN = /(?![\t\n\r])[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|\u034F|[\
 
 test("nothing that only hides or moves text is ever shown unescaped", () => {
     fc.assert(fc.property(NAME, (name) => {
-        assert.equal(ALWAYS_SHOWN.test(presentName(name)), false, JSON.stringify(name));
+        assert.equal(ALWAYS_SHOWN.test(content(name)), false, JSON.stringify(name));
     }));
 });
 
 test("a name is shown plainly only when it holds nothing to show", () => {
     fc.assert(fc.property(NAME, (name) => {
-        const shown = presentName(name);
+        const shown = content(name);
 
         if (shown === name) {
             assert.equal(ALWAYS_SHOWN.test(name) || name.startsWith("\"") || name.startsWith(" ") || name.endsWith(" "), false);
@@ -64,6 +65,6 @@ test("recommended emoji among ordinary words stay exactly as they are", () => {
     fc.assert(fc.property(WORDS, fc.array(EMOJI, { minLength: 1, maxLength: 3 }), WORDS, (before, emoji, after) => {
         const name = `${before}${emoji.join("")}${after}`;
 
-        assert.equal(presentName(name), name, JSON.stringify(name));
+        assert.equal(content(name), name, JSON.stringify(name));
     }));
 });

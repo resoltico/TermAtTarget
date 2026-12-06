@@ -11,7 +11,7 @@ test("a run reads the settings, decides, validates, and launches once", () => {
     const io = fixture();
 
     assert.deepEqual(execute("/work", hostFor(io)), { kind: "opened", terminal: "terminal", path: "/work" });
-    assert.deepEqual(calls(io), ["load", "installed", "inspect", "ask:folder", "inspect", "inspect", "validate", "launch"]);
+    assert.deepEqual(calls(io), ["load", "installed", "inspect", "validate", "validate", "ask:folder", "inspect", "inspect", "validate", "launch"]);
 });
 
 test("the folder launched is the folder decided and validated, in the saved terminal app", () => {
@@ -26,6 +26,8 @@ test("the folder launched is the folder decided and validated, in the saved term
     execute("/work", host);
     assert.deepEqual(io.events.filter(([name]) => ["installed", "validate", "launch"].includes(name)), [
         ["installed", "ghostty"],
+        ["validate", "/work"],
+        ["validate", "/"],
         ["validate", "/"],
         ["launch", "/", "ghostty"]
     ]);
@@ -243,7 +245,7 @@ const DOLLAR = "/work/dollar $HOME";
 test("kitty is refused a folder with a \"$\" in its path, after it is checked and before it is opened", () => {
     const io = fixture({ [DOLLAR]: { kind: "directory" } }, {}, { terminal: "kitty", folder: "inside" });
 
-    assertRefused(execute(DOLLAR, hostFor(io)), "terminalReadsVariables", { terminal: "kitty", path: DOLLAR, parentOfferedAndUsable: false });
+    assertRefused(execute(DOLLAR, hostFor(io)), "terminalReadsVariables", { terminal: "kitty", path: DOLLAR });
     assert.deepEqual(calls(io).slice(-2), ["inspect", "validate"]);
 });
 
@@ -251,7 +253,7 @@ test("when the parent has a \"$\" too, kitty is only pointed at another app", ()
     const deep = "/w$x/inner";
     const io = fixture({ "/w$x": { kind: "directory" }, [deep]: { kind: "directory" } }, {}, { terminal: "kitty", folder: "ask" });
 
-    assertRefused(execute(deep, hostFor(io)), "terminalReadsVariables", { terminal: "kitty", path: deep, parentOfferedAndUsable: false });
+    assertRefused(execute(deep, hostFor(io)), "terminalReadsVariables", { terminal: "kitty", path: deep });
 });
 
 test("kitty opens any other folder", () => {

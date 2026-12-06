@@ -19,7 +19,7 @@ import { renderBundle, renderRelease } from "../../tools/bundle.mjs";
 import { checkSelectionCwd, checkTerminals } from "./terminal-check.mjs";
 import { checkOverlappingPreferences, checkPreferences } from "./preferences-check.mjs";
 import { throughShortcuts } from "./shortcuts/route.mjs";
-import { prepareFixtures, releaseFixtures, aliasToEjectedVolume, isAttached } from "./fixtures.mjs";
+import { prepareFixtures, prepareChangedAliases, prepareUnreadableAlias, releaseFixtures, aliasToEjectedVolume, isAttached } from "./fixtures.mjs";
 import { checkSupervisor } from "./supervisor.mjs";
 import { completeHeadlessCases, NATIVE_FIXTURES } from "./headless-cases.mjs";
 import { checkPresentation } from "./present-check.mjs";
@@ -91,7 +91,10 @@ try {
         throw new Error(`Native compile failed: ${compiled.stderr}`);
     }
 
-    const image = await aliasToEjectedVolume(temp, (target, name) => invoke("alias", target, name));
+    const makeAlias = (target, name) => invoke("alias", target, name);
+    await prepareChangedAliases(temp, makeAlias);
+    await prepareUnreadableAlias(temp, makeAlias);
+    const image = await aliasToEjectedVolume(temp, makeAlias);
     const report = invoke("main");
 
     if (!completeHeadlessCases(report.passed, report.count)) {

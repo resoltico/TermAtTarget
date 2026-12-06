@@ -3,10 +3,11 @@
 ## Build from a checkout
 
 Use the Node version in `.node-version` and the npm version declared by
-`packageManager` in `package.json`.
+`packageManager` in `package.json`. The pinned Node binary ships with an
+older npm. Run the declared npm version for dependency installation.
 
 ```sh
-npm ci --ignore-scripts
+npx -y npm@12.2.3 ci --ignore-scripts
 npm run build
 ```
 
@@ -45,8 +46,8 @@ portable core decides what to open. `src/core/paths.js` takes path text
 at the input boundary and preserves the directory requirement of a trailing
 slash. `src/core/resolve.js` validates the physical directory through filesystem
 facts supplied by the runtime. The launch port takes the decided terminal and
-path as one request. `src/core/outcomes.js` declares
-refusals, faults and remedies. `src/core/messages.js` supplies English
+path as one request. `src/core/outcome-definitions.js` declares
+refusals, faults, their report composition and remedies. `src/core/messages.js` supplies English
 wording with named parameters. Its renderer takes an explicit locale and
 falls back to English. `src/core/questions.js` declares each question and
 offered answer. `src/core/settings.js` declares stored values and which
@@ -69,7 +70,9 @@ To add a terminal app, add its identifier and proper name to
 specific wording. Run the native suite with `--terminal` and the app installed.
 Verify the exact working directory, including paths containing `$NAME`,
 `$(...)`, backticks and `~`. Record expansions the app performs and express
-the applicable path restrictions in the core.
+the applicable path restrictions in the core. Test search-only, write-and-search
+and read-and-search folders (modes `100`, `300` and `500`). Record whether the
+shell reaches each folder and set `needsReadableFolder` accordingly.
 
 ## Unicode data
 
@@ -84,6 +87,11 @@ that they match.
 `tools/bundle.mjs` builds `Term-At-Target.jxa` for the JavaScriptCore
 engine in macOS 12.3. The generated script carries the AGPL version 3 only
 notice, matching source address, macOS floor and Unicode data notice.
+Local builds include the abbreviated source commit in the version and mark dirty
+checkouts. Builds from source archives identify that origin and mark the version
+tag link as approximate. Release jobs set `TERM_AT_TARGET_RELEASE_TAG` to the
+ref name. Rendering requires that value to match the package version's tag.
+
 The release includes the paste-ready script, its checksum, plain-text
 `INSTALL.txt`, [LICENSE](LICENSE), and a source archive from the same commit.
 

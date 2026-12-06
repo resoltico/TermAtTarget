@@ -25,10 +25,10 @@ function standardAdditions(pick = -1) {
 // The filesystem's answers the questions need: whether a folder is a package,
 // and the person's home folder.
 const files = (packages = [], home = "/Users/you") => ({ isPackage: (path) => packages.includes(path), home: () => home });
-const start = (app, reason, terminal = "Terminal") => createQuestions(app).ask(startQuestion(terminal, reason));
+const start = (app, reason, terminal = "Terminal") => createQuestions(app, "en").ask(startQuestion(terminal, reason));
 const folder = (app, path, via, { terminal = "Terminal", packages = [] } = {}) =>
-    createQuestions(app).ask(folderQuestion(path, via, terminal, files(packages)));
-const link = (app, path, via, terminal = "Terminal") => createQuestions(app).ask(linkQuestion(path, via, terminal, files()));
+    createQuestions(app, "en").ask(folderQuestion(path, via, terminal, files(packages)));
+const link = (app, path, via, terminal = "Terminal") => createQuestions(app, "en").ask(linkQuestion(path, via, terminal, files()));
 
 test("a run given nothing offers a folder to choose, or the settings", () => {
     const app = standardAdditions();
@@ -67,7 +67,7 @@ test("an unrecognised setting is said, without naming an app that is not known",
 test("choosing a folder asks for exactly one, in the app's words, and returns what was chosen", () => {
     const app = standardAdditions();
 
-    assert.deepEqual(createQuestions(app).chooseFolder("Ghostty"), { path: "/chosen" });
+    assert.deepEqual(createQuestions(app, "en").chooseFolder("Ghostty"), { path: "/chosen" });
     assert.deepEqual(app.asked[0].options, { withPrompt: "Choose a folder to open in Ghostty:", multipleSelectionsAllowed: false });
 });
 
@@ -75,7 +75,7 @@ test("the folder question asks where the app should open, and shows the folder's
     const app = standardAdditions();
 
     assert.equal(folder(app, "/Users/you/Downloads/Projects", null, { terminal: "Ghostty" }), "inside");
-    assert.equal(app.asked[0].text, "Where should Ghostty open?\n\nFolder: Projects\nIn: ~/Downloads");
+    assert.equal(app.asked[0].text, "Where should Ghostty open?\n\nFolder: \u{2068}Projects\u{2069}\nIn: ~/\u{2068}Downloads\u{2069}");
 });
 
 test("its buttons are Cancel, Open in Parent, and Open Inside as the default", () => {
@@ -98,7 +98,7 @@ test("a package is named as one", () => {
     const app = standardAdditions();
 
     folder(app, "/work/App.app", null, { packages: ["/work/App.app"] });
-    assert.equal(app.asked[0].text, "Where should Terminal open?\n\nPackage: App.app\nIn: /work");
+    assert.equal(app.asked[0].text, "Where should Terminal open?\n\nPackage: \u{2068}App.app\u{2069}\nIn: /\u{2068}work\u{2069}");
 });
 
 test("a folder reached through a link says where it came from", () => {
@@ -113,9 +113,9 @@ test("the link question asks whether to follow, naming the app, and its default 
     const app = standardAdditions();
 
     assert.equal(link(app, "/work/Projects alias", "alias", "Ghostty"), "follow");
-    assert.equal(app.asked[0].text, "Follow this Finder alias, or open Ghostty where it is?\n\nAlias: Projects alias\nIn: /work");
+    assert.equal(app.asked[0].text, "Follow this Finder alias, or open Ghostty where it is?\n\nAlias: \u{2068}Projects alias\u{2069}\nIn: /\u{2068}work\u{2069}");
     link(app, "/Users/you/l", "symlink", "Ghostty");
-    assert.match(app.asked[1].text, /\nLink: l\nIn: ~$/u, "the home folder itself is ~");
+    assert.match(app.asked[1].text, /\nLink: \u{2068}l\u{2069}\nIn: ~$/u, "the home folder itself is ~");
     assert.deepEqual(app.asked[0].options.buttons, ["Cancel", "Open Where It Is", "Follow Alias"]);
     assert.equal(app.asked[0].options.defaultButton, "Follow Alias");
 });
@@ -124,7 +124,7 @@ test("for a symbolic link the words are a link's, and Open Where It Is stays put
     const app = standardAdditions(1);
 
     assert.equal(link(app, "/work/l", "symlink"), "stay");
-    assert.equal(app.asked[0].text, "Follow this symbolic link, or open Terminal where it is?\n\nLink: l\nIn: /work");
+    assert.equal(app.asked[0].text, "Follow this symbolic link, or open Terminal where it is?\n\nLink: \u{2068}l\u{2069}\nIn: /\u{2068}work\u{2069}");
     assert.deepEqual(app.asked[0].options.buttons, ["Cancel", "Open Where It Is", "Follow Link"]);
 });
 
@@ -133,13 +133,13 @@ test("a name that could mislead is shown quoted and escaped, never as layout", (
     const app = standardAdditions();
 
     folder(app, "/work/a\nIn: elsewhere", null);
-    assert.equal(app.asked[0].text, "Where should Terminal open?\n\nFolder: \"a\\u{000A}In: elsewhere\"\nIn: /work");
+    assert.equal(app.asked[0].text, "Where should Terminal open?\n\nFolder: \u{2068}\"a\\u{000A}In: elsewhere\"\u{2069}\nIn: /\u{2068}work\u{2069}");
 });
 
 test("a question with more than two answers faults before opening a dialog", () => {
     const app = standardAdditions();
 
-    assert.throws(() => createQuestions(app).ask({ id: "folder", answers: ["parent", "inside", "settings"], usual: "inside" }),
+    assert.throws(() => createQuestions(app, "en").ask({ id: "folder", answers: ["parent", "inside", "settings"], usual: "inside" }),
         { kind: "tooManyAnswers", params: { question: "folder" } });
     assert.deepEqual(app.asked, []);
 });

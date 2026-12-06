@@ -32,19 +32,22 @@ You can also build the script from a development checkout.
 | Input | Behaviour |
 | --- | --- |
 | No input | **Choose Folder…** opens inside the folder you choose. **Settings…** changes the saved choices. If a setting is unrecognised or the selected terminal app is missing, the start prompt offers Settings and Cancel. |
-| One file | Opens the directory containing the file. |
+| One file | Opens the folder containing the file. |
 | One folder or package | Asks whether to open inside or at its parent unless the folder policy supplies the answer. The filesystem root opens directly. |
 | One Finder alias | Asks whether to follow the alias or open its containing folder unless the alias policy supplies the answer. Its own folder can open even if the target is unavailable. |
 | One symbolic link | When Shortcuts supplies its target, the target follows the file or folder rule. When the action receives the link's own path, the link and folder policies determine where to open. |
 | Followed target is a folder | Applies the folder policy to the target. |
-| Followed target is a file | Opens the directory containing the target. |
+| Followed target is a file | Opens the folder containing the target. |
 | Multiple items | Shows the single-selection requirement and opens nothing. |
-| Path ending in `/` | Requires a directory. A symbolic link with that spelling must lead to a directory even when the configured choice is to open the link's containing folder. |
+| Path ending in `/` | Requires a folder. A symbolic link with that spelling must lead to a folder even when the configured choice is to open the link's containing folder. |
 | Cancel | Opens nothing. |
 
 The questions show the item's name, the folder it is in and the chosen
 terminal app. Parent locations inside your home folder appear with a
-leading `~`. Return takes the default button and Esc cancels.
+leading `~`. Return takes the default button and Esc cancels. A question with one available
+choice explains why the other choice is unavailable and still lets you cancel.
+Follow stays available in a link question because the target is checked when
+you choose it.
 
 ```
 Where should Ghostty open?
@@ -56,14 +59,16 @@ In: ~/Downloads
 ```
 
 Path alerts show full paths and give recovery guidance for a missing selection,
-a missing link target or a destination that disappears. Questions and alerts
-escape invisible controls such as line breaks and direction marks using
+a missing link target, an inaccessible location or a destination that disappears.
+Finder aliases and symbolic links share a 32-hop limit, including mixed chains
+and loops. Questions and alerts
+isolate names and path components for right-to-left display and escape invisible controls such as line breaks and direction marks using
 forms like `\u{202E}`. Edge spaces remain visible inside quotes, and supported
 emoji and writing-system joiners stay as written.
 
 The action makes one open request for a successful handoff. If the helper's
-deadline passes before the result is known, the alert says the window may
-still appear. Each terminal app controls its own window and tab behaviour.
+deadline passes before the result is known, the alert says how long it waited
+and that the window may still appear. Each terminal app controls its own window and tab behaviour.
 [Launch and path guarantees](SECURITY.md)
 
 ## Settings
@@ -76,12 +81,14 @@ saving. Choose **Done** to close Settings. [Input setup](INSTALL.txt)
 | --- | --- | --- |
 | Terminal app | Terminal, or Ghostty, iTerm2 or kitty when installed | Terminal |
 | When a folder is selected | Ask each time, Open inside, Open in parent | Ask each time |
-| When a Finder alias is selected | Ask each time, Follow the alias, Open where it is | Ask each time |
+| When an alias or link is selected | Ask each time, Follow it, Open where it is | Ask each time |
 
 macOS locates each terminal app by its bundle identifier. If a saved app
 is unavailable, the settings list marks it "(not installed)". Open a newly
 downloaded app once from Applications before choosing it here. Term At Target
 refuses to hand kitty a path containing `$` because kitty may expand it.
+It also refuses to hand Ghostty a folder it cannot read because Ghostty may
+open your home folder instead.
 
 Settings identifies unrecognised saved values so you can replace them.
 Run `defaults read com.resoltico.TermAtTarget` to inspect the preference

@@ -1,6 +1,7 @@
 "use strict";
 
 const { createFoundation } = require("./foundation.js");
+const { SOURCE_LOCALE } = require("../core/messages.js");
 const { createQuestions } = require("./questions.js");
 const { createSettingsScreen } = require("./settings-screen.js");
 const { createPreferences } = require("./preferences.js");
@@ -35,14 +36,16 @@ function createMacHost() {
 
     const bridge = { ns: $, objc: ObjC, outParameter, now };
     const files = createFoundation(bridge);
+    const locale = SOURCE_LOCALE;
 
     return {
         files,
+        locale,
         preferences: createPreferences(bridge, PREFERENCES_DOMAIN),
         terminals: createTerminalApps(bridge, files),
-        ...createQuestions(app),
-        settingsScreen: createSettingsScreen(app),
-        report: createFailureReport(app)
+        ...createQuestions(app, locale),
+        settingsScreen: createSettingsScreen(app, locale),
+        report: createFailureReport(app, locale)
     };
 }
 

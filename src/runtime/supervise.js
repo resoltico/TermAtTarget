@@ -94,7 +94,7 @@ function supervise(bridge, files, command) {
 
     try {
         if (endedBy(bridge, task, expiry)) {
-            return { finished: true, status: Number(task.terminationStatus) };
+            return { finished: true, status: Number(task.terminationStatus), terminationReason: Number(task.terminationReason) };
         }
     } catch (failure) {
         return abandon(bridge, task, { failure });

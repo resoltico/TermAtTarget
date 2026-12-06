@@ -16,7 +16,7 @@ Use the [contributor setup](CONTRIBUTING.md#build-from-a-checkout), then run
 | Settings documentation | README and INSTALL.txt use the core catalog's setting and value labels. | A README settings row omits one of its values. |
 | Repository consistency | Version, package name, Node and npm pins, language year and repository URL agree where declared. Release notes have a real date. | The Node pin and minimum disagree, or a release date is February 30. |
 | Workflow tooling and actions | Linux portable jobs use a checksum-pinned actionlint. Actions are pinned to full SHAs. | The actionlint download has the wrong digest, or an action uses a version tag. |
-| Release separation | Portable success, native evidence and a read-only Ubuntu rebuild are prerequisites for publication. Both the JXA and manifest must match. The publishing job installs no dependencies. | Native evidence is absent, has a different SHA or digest, or reports a cancelled run. |
+| Release separation | Portable success, native evidence and a read-only Ubuntu rebuild are prerequisites for publication. Both the JXA and manifest must match. Each release job that renders uses the tag as its build identity. The publishing job installs no dependencies. | Native evidence is absent, has a different SHA or digest, reports a cancelled run, or a release job renders without the tag variable. |
 | Ignored outputs | Ignore rules cover generated directories, including the build output. | A later ignore rule re-includes the dist directory. |
 | Unicode data | The checked-in Unicode tables are reproduced from the vendored inputs. | A generated range differs from its source data. |
 | Document structure | Markdown has a title and no repeated heading path. | The document's opening section appears a second time. |
@@ -36,10 +36,15 @@ osacompile and uses a separate bundle from `tests/integration/entry.cjs` to
 drive the actual adapters. The test entry checks Foundation input types,
 package metadata, Finder aliases, component-ordered symbolic-link traversal,
 file and folder destinations, and refusal and fault kinds. A missing item and
-an inaccessible item exercise distinct native error codes. A folder renamed
-while its question is open exercises destination validation. The suite verifies that
+an unsearchable parent exercise distinct native error codes. Link fixtures
+exercise the 32-hop boundary for symbolic links, real Finder aliases and mixed
+chains, kernel ELOOP classification, and a real two-alias cycle. The suite
+checks the immediate bookmark target, follows bookmarks after a folder rename
+or symlink replacement, and verifies that staying at a cyclic or unreadable
+alias opens its parent. A folder renamed while its question is open exercises destination
+validation. The suite verifies that
 resolving an alias to an ejected volume leaves the volume detached. It also
-checks the helper deadline and cleanup on real processes, compares name
+checks helper exit, signal death, deadline and cleanup on real processes, compares name and path
 presentation in Node and osascript against an expected-output corpus, and
 reads saved preferences from later processes. The report records the source revision, working tree cleanliness,
 artifact digest, OS build, architecture, exercised scope and result. The hosted
@@ -66,7 +71,8 @@ Run interactive modes in a logged-in macOS session. Pass the flags after
   using Standard Additions. The probe expects an invalid-answer fault when a
   question times out.
 - `--terminal` opens each installed supported app, checks the exact working
-  directory of a real shell and closes the test window. A separate Terminal
+  directory of a real shell and closes the test window. A search-only folder
+  is refused for Ghostty and must be opened exactly by the other apps. A separate Terminal
   check passes a path with a literal percent sequence and checks the kernel
   working directory after symlink traversal.
 - `--shortcuts` tests both input routes through installed QA shortcuts. It
@@ -87,6 +93,13 @@ QA staging directory named in the diagnostic.
 
 - Invoke the installed Quick Action from Finder and its assigned keyboard shortcut. Check each selection from the [README input table](README.md#what-opens-where) against the shell's physical working directory.
 - Check Return, Esc, Full Keyboard Access, VoiceOver, larger text, and light and dark appearance. Check the reading order and spoken name of a folder with both right-to-left text and ASCII digits. Cancel each question and confirm that the next run opens normally.
+- Select a folder such as `~/…/א/ב/ג/kid` with the folder policy set to Ask each time. Check that the question displays the parent components in order on screen and that VoiceOver reads them in that order.
+- With each supported app installed, select a search-only folder (mode `100`).
+  Ghostty should refuse it before launch. The other apps should reach it.
+- In the QA shortcut, measure the native error domain and code after revoking
+  privacy access to a protected fixture, then record where macOS restores
+  access. The Cocoa 257 and alias bookmark Cocoa 513 cases in the headless
+  suite measure POSIX permissions.
 - Open Settings from a run with nothing selected. Check that each change saves immediately, Back leaves the current setting alone, and Done closes the list. Use a test preferences domain for unfamiliar saved values.
 
 ## Verification limits

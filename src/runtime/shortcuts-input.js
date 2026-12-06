@@ -1,6 +1,6 @@
 "use strict";
 
-const { refuse } = require("../core/outcomes.js");
+const { fault, refuse } = require("../core/outcomes.js");
 
 /*
  * What run() was handed, as the items that were selected.
@@ -33,15 +33,13 @@ function isActionOptions(value) {
         typeof value.source === "string" && typeof value.ignoresInput === "boolean";
 }
 
-class ShortcutsInputFault extends Error {}
-
 function selectionOf(input) {
     if (!Array.isArray(input) || !Array.isArray(input[0])) {
         return input;
     }
 
     if (input.length !== ENVELOPE_LENGTH || !isActionOptions(input[1])) {
-        throw new ShortcutsInputFault("Shortcuts passed its input in a form this version does not recognise.");
+        throw fault("shortcutsInput", {});
     }
 
     return input[0];

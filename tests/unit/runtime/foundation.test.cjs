@@ -20,6 +20,7 @@ test("each filesystem question is answered through the bridge it was made with",
     assert.equal(files.resolveAlias("/alias"), "/folder");
     assert.equal(files.readLink("/symlink"), "file");
     assert.equal(files.pathOf(box("/given")), "/given");
+    assert.equal(files.canRead("/folder"), true);
     assert.equal(files.canEnter("/folder"), true);
 });
 
@@ -33,7 +34,7 @@ test("the dialogs' and launcher's primitives are there too, bound the same way",
     assert.deepEqual(files.nativeFailure("inspect", "/x", nativeError("busy")).params,
         { operation: "inspect", path: "/x", domain: "NSCocoaErrorDomain", code: 260, description: "busy" });
     assert.deepEqual(Object.keys(files).sort(), [
-        "canEnter", "home", "inspect", "isNil", "isPackage", "nativeFailure", "pathOf", "readLink", "resolveAlias"
+        "canEnter", "canRead", "home", "inspect", "isNil", "isPackage", "nativeFailure", "pathOf", "readLink", "resolveAlias"
     ]);
 });
 

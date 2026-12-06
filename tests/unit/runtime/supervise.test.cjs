@@ -24,7 +24,7 @@ test("the command runs as given, and reads and writes nothing but the null devic
 test("a process that ends is waited for, and its status is what is kept", () => {
     const { events, bridge, files } = fakeTask({ runsFor: 0.12, status: "7" });
 
-    assert.deepEqual(supervise(bridge, files, COMMAND), { finished: true, status: 7 });
+    assert.deepEqual(supervise(bridge, files, COMMAND), { finished: true, status: 7, terminationReason: 1 });
     assert.deepEqual(eventsNamed(events, "sleep"), [["sleep", 0.05], ["sleep", 0.05], ["sleep", 0.05]]);
     assert.deepEqual(eventsNamed(events, "terminate"), []);
 });

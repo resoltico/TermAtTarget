@@ -11,22 +11,42 @@ function run(argv) {
     function insist(condition, label) {
         if (!condition) { throw new Error("Native assertion failed: " + label); }
     }
-    function makeAlias(target, name) {
-        const error = $();
+    function bookmarkFor(target) {
         const data = $.NSURL.fileURLWithPath(target).bookmarkDataWithOptionsIncludingResourceValuesForKeysRelativeToURLError(
-            $.NSURLBookmarkCreationSuitableForBookmarkFile, $(), $(), error
+            $.NSURLBookmarkCreationSuitableForBookmarkFile, $(), $(), $()
         );
         insist(!data.isNil(), "bookmark creation");
-        insist($.NSURL.writeBookmarkDataToURLOptionsError(data, $.NSURL.fileURLWithPath(name), 0, error), "alias file writing");
+        return data;
+    }
+    function writeAlias(data, name) {
+        insist($.NSURL.writeBookmarkDataToURLOptionsError(data, $.NSURL.fileURLWithPath(name), 0, $()), "alias file writing");
+    }
+    function makeAlias(target, name) {
+        writeAlias(bookmarkFor(target), name);
+    }
+    function makeAliasChains() {
+        // Create the targets before calculating the alias bookmarks. Creating
+        // both bookmarks first lets the cycle replace two existing files.
+        let target = base + "/folder";
+        for (let hop = 33; hop > 0; hop -= 1) {
+            const alias = base + "/alias-hop-" + hop;
+            makeAlias(target, alias);
+            target = alias;
+        }
+        const first = base + "/alias-cycle-a";
+        const second = base + "/alias-cycle-b";
+        const toFirst = bookmarkFor(first);
+        const toSecond = bookmarkFor(second);
+        writeAlias(toSecond, first);
+        writeAlias(toFirst, second);
+        makeAlias(base + "/relative-link", base + "/alias-to-symlink");
     }
     if (mode === "alias") {
         makeAlias(argv[2], argv[3]);
         return JSON.stringify({ alias: argv[3] });
     }
     if (mode === "terminal") {
-        __TermAtTarget.validateDirectory(argv[2], host.files);
-        host.terminals.launch({ terminal: argv[3], path: argv[2] });
-        return JSON.stringify({ handedToOpen: true });
+        return JSON.stringify(terminalMode(host, argv[2], argv[3]));
     }
     if (mode === "terminal-selection") {
         const ports = Object.assign({}, host, {
@@ -42,6 +62,14 @@ function run(argv) {
     }
     if (mode === "supervise") {
         return JSON.stringify(superviseMode(bridge, files, base));
+    }
+    if (mode === "present-setting") {
+        return JSON.stringify(__TermAtTarget.failureReport("en", __TermAtTarget.refuse("settingUnrecognised", {
+            setting: "folder", saved: "ASK"
+        })));
+    }
+    if (mode === "present-path") {
+        return JSON.stringify(JSON.parse(argv[2]).map(__TermAtTarget.presentPath));
     }
     if (mode === "present") {
         return JSON.stringify(presentMode(JSON.parse(argv[2])));
@@ -65,6 +93,7 @@ function run(argv) {
     function kindIs(kind) {
         return function (error) { return error.kind === kind; };
     }
+    makeAliasChains();
     makeAlias(base + "/folder", base + "/folder-alias");
     insist($.NSFileManager.defaultManager.createSymbolicLinkAtPathWithDestinationPathError(base + "/link-to-file", "file.txt", $()), "link to a file fixture");
     insist($.NSFileManager.defaultManager.createSymbolicLinkAtPathWithDestinationPathError(base + "/link-to-alias", "folder-alias", $()), "link to an alias fixture");
@@ -94,17 +123,21 @@ function run(argv) {
     }
     record(host.files.readLink(base + "/relative-link") === "folder", "relative-link-content-preserved");
     record(host.files.resolveAlias(base + "/folder-alias") === base + "/folder", "alias-target-resolution");
+    record(host.files.resolveAlias(base + "/alias-hop-1") === base + "/alias-hop-2", "alias-resolves-one-hop");
+    record(host.files.resolveAlias(base + "/alias-to-symlink") === base + "/relative-link", "alias-to-symlink-resolves-one-hop");
+    record(host.files.resolveAlias(base + "/alias-cycle-a") === base + "/alias-cycle-b" &&
+        host.files.resolveAlias(base + "/alias-cycle-b") === base + "/alias-cycle-a", "real-alias-cycle-fixture");
     fails(function () { host.files.resolveAlias(base + "/broken-alias"); }, kindIs("aliasUnresolved"), "broken-target-reported-as-an-error");
     fails(function () { host.files.inspect(base + "/missing"); }, function (error) {
         return error.kind === "fileMissing" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 260;
     }, "missing-item-classified-from-the-native-domain-and-code");
     fails(function () { host.files.inspect(base + "/locked/child.txt"); }, function (error) {
-        return error.kind === "native" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 257;
+        return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 257;
     }, "permission-denial-stays-distinct-from-a-missing-item");
-    fails(function () { __TermAtTarget.validateDirectory(base + "/file.txt", host.files); }, kindIs("destinationGone"), "non-directory-launch-destination-rejected");
-    fails(function () { __TermAtTarget.validateDirectory(base + "/locked", host.files); }, kindIs("destinationNotEnterable"), "a-folder-that-cannot-be-entered-is-refused");
+    fails(function () { __TermAtTarget.validateDirectory(base + "/file.txt", host.files, __TermAtTarget.terminalApp("terminal")); }, kindIs("destinationGone"), "non-directory-launch-destination-rejected");
+    fails(function () { __TermAtTarget.validateDirectory(base + "/locked", host.files, __TermAtTarget.terminalApp("terminal")); }, kindIs("destinationNotEnterable"), "a-folder-that-cannot-be-entered-is-refused");
     fails(function () { host.files.resolveAlias(base + "/volume-alias"); }, kindIs("aliasUnresolved"), "an-alias-to-an-ejected-volume-is-refused-not-remounted");
-    __TermAtTarget.validateDirectory(base + "/folder", host.files);
+    __TermAtTarget.validateDirectory(base + "/folder", host.files, __TermAtTarget.terminalApp("terminal"));
 
     const opened = [];
     // The real filesystem, with settings, questions and the launch standing in.
@@ -132,6 +165,9 @@ function run(argv) {
     check([$.NSURL.fileURLWithPath(base + "/relative-link")], "inside", "follow", base + "/folder", "a-url-for-a-link-to-a-folder-slash-and-all");
     check([base + "/folder-alias"], "inside", "follow", base + "/folder", "alias-followed-to-a-directory");
     check([base + "/file-alias"], "ask", "follow", base, "alias-followed-to-a-file-s-folder");
+    check([base + "/alias-to-moved-folder"], "inside", "follow", base + "/bookmark-moved", "alias-follows-a-moved-folder");
+    check([base + "/alias-to-recreated-link"], "inside", "follow", base + "/elsewhere", "alias-follows-a-recreated-symlink");
+    check([base + "/unreadable-alias"], "inside", "stay", base, "unreadable-alias-stay-opens-the-parent");
     check([base + "/broken-alias"], "ask", "stay", base, "broken-alias-opens-where-it-is");
     check([base + "/broken-link"], "ask", "stay", base, "broken-symlink-own-location");
     check([base + "/relative-link"], "inside", "follow", base + "/folder", "relative-symlink-followed");
@@ -143,17 +179,51 @@ function run(argv) {
     check(["/"], "ask", "ask", "/", "root-opens-without-a-folder-question");
     check([base + "/relative-link/"], "inside", "stay", base, "a-slashed-link-to-a-folder-still-opens-where-the-link-sits");
     check([ObjC.unwrap(reference.absoluteString)], "ask", "ask", base, "a-file-reference-url-written-as-text-opens-where-it-refers");
+    check([base + "/chain-32-0"], "inside", "follow", base + "/folder", "32-link-chain-opens");
+    const mixedWithin = base + "/step".repeat(31);
+    const mixedOver = base + "/step".repeat(32);
+    check([mixedWithin + "/last-absolute"], "inside", "follow", base + "/folder", "32-mixed-absolute-opens");
+    check([mixedWithin + "/last-relative"], "inside", "follow", base + "/folder", "32-mixed-relative-opens");
+    check([mixedOver + "/last-absolute"], "inside", "stay", mixedOver, "mixed-stay-keeps-prefix-spelling");
+    check([base + "/alias-hop-2"], "inside", "follow", base + "/folder", "32-alias-hops-open");
+    check([base + "/step/alias-hop-3"], "inside", "follow", base + "/folder", "one-symlink-and-31-aliases-open");
+    check([mixedWithin + "/alias-hop-33"], "inside", "follow", base + "/folder", "31-symlinks-and-one-alias-open");
+    check([base + "/alias-to-symlink"], "inside", "follow", base + "/folder", "alias-and-symlink-open");
+    check([base + "/alias-cycle-a"], "inside", "stay", base, "real-alias-cycle-stay-opens-the-parent");
     const count = opened.length;
     const configured = planned("inside", "follow");
-    function refused(input, configured, kind, label) {
+    function refused(input, configured, kind, label, expectedPath) {
         const outcome = __TermAtTarget.execute(__TermAtTarget.readSelection(input, configured.files), configured);
-        record(outcome.kind === "refused" && outcome.refusal.kind === kind, label);
+        record(outcome.kind === "refused" && outcome.refusal.kind === kind &&
+            (expectedPath === undefined || outcome.refusal.params.path === expectedPath), label);
     }
     fails(function () { __TermAtTarget.readSelection([base + "/file.txt", base + "/folder"], host.files); },
         kindIs("multipleSelection"), "multiple-selection-rejected-before-path-conversion");
     refused(["file://" + base + "/lexical%252F/%2e%2e/child.txt"], configured,
         "pathDotComponent", "encoded-dot-component-refused-before-filesystem-traversal");
     refused([base + "/file.txt/"], configured, "slashedFile", "a-path-ending-in-cannot-name-a-file");
+    refused([mixedOver + "/last-absolute"], configured, "tooManyLinks", "33-mixed-absolute-is-refused", mixedOver + "/last-absolute");
+    refused([mixedOver + "/last-relative"], configured, "tooManyLinks", "33-mixed-relative-is-refused", mixedOver + "/last-relative");
+    refused([base + "/chain-33-0"], configured, "tooManyLinks", "33-link-chain-is-refused", base + "/chain-33-0");
+    refused([base + "/chain-39-0/child.txt"], configured, "tooManyLinks", "39-link-component-is-refused", base + "/chain-39-0/child.txt");
+    refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
+    refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
+
+    const unreadableAlias = base + "/unreadable-alias";
+    fails(function () { host.files.resolveAlias(unreadableAlias); }, function (error) {
+        return error.kind === "permissionDenied" && error.params.domain === "NSCocoaErrorDomain" && error.params.code === 513;
+    }, "unreadable-alias-bookmark-code-is-classified");
+    const denied = __TermAtTarget.execute(unreadableAlias, configured);
+    insist(denied.kind === "refused" && denied.refusal.kind === "locationUnreadable" &&
+        denied.refusal.params.path === unreadableAlias && opened.length === count, "alias bookmark denial must refuse before launch");
+    const denialReport = __TermAtTarget.failureReport("en", denied.refusal);
+    record(denialReport.heading === "Term At Target can't read this location" &&
+        !/\bsave\b|Details from macOS/i.test(denialReport.message), "unreadable-alias-follow-explains-read-denial");
+
+    refused([base + "/alias-hop-1"], configured, "tooManyLinks", "33-alias-hops-are-refused", base + "/alias-hop-1");
+    refused([base + "/step/alias-hop-2"], configured, "tooManyLinks", "one-symlink-and-32-aliases-are-refused", base + "/step/alias-hop-2");
+    refused([mixedWithin + "/alias-hop-32"], configured, "tooManyLinks", "31-symlinks-and-two-aliases-are-refused", mixedWithin + "/alias-hop-32");
+    refused([base + "/alias-cycle-a"], configured, "tooManyLinks", "alias-cycle-exhausts-the-budget", base + "/alias-cycle-a");
     refused([base + "/cycle"], configured, "tooManyLinks", "symlink-cycle-rejected-at-the-traversal-limit");
     refused([base + "/link-to-file/"], configured, "slashedLinkToFile", "a-slashed-link-to-a-file-is-refused");
     refused([base + "/link-to-alias/"], configured, "slashedLinkToFile", "a-slashed-link-to-a-finder-alias-is-refused");

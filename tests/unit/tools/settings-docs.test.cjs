@@ -25,9 +25,9 @@ test("the words are the settings screen's labels and values, and the terminal ap
     const words = settingWords();
 
     assert.deepEqual(words.map((setting) => setting.label),
-        ["Terminal app", "When a folder is selected", "When a Finder alias is selected"]);
+        ["Terminal app", "When a folder is selected", "When an alias or link is selected"]);
     assert.deepEqual(words[0].values, ["Terminal", "Ghostty", "iTerm2", "kitty"]);
-    assert.deepEqual(words[2].values, ["Ask each time", "Follow the alias", "Open where it is"]);
+    assert.deepEqual(words[2].values, ["Ask each time", "Follow it", "Open where it is"]);
 });
 
 test("complete documents pass", async () => {

@@ -99,27 +99,28 @@ test("a workflow outcome without a Shortcuts mapping is reported as a fault", ()
 test("an unfamiliar envelope is reported at the Shortcuts boundary", () => {
     const reported = [];
     const answer = withStandIns({
-        createMacHost: () => ({ report: (error) => reported.push(error.message) }),
+        createMacHost: () => ({ report: (error) => reported.push(error.kind) }),
         execute: () => assert.fail("malformed envelope reached the core")
     }, (entry) => entry.run([[], null]));
 
     assert.deepEqual(answer, []);
-    assert.deepEqual(reported, ["Shortcuts passed its input in a form this version does not recognise."]);
+    assert.deepEqual(reported, ["shortcutsInput"]);
 });
 
-test("a failure the alert cannot tell is thrown as itself, for Shortcuts to show", () => {
-    const failure = new Error("refused");
+test("Shortcuts receives the rendered report when the alert throws", () => {
+    const failure = new Error("Cannot finish.");
+    assert.throws(() => withStandIns({
+        createMacHost: () => ({ locale: "en", report: () => { throw new Error("no alert"); } }),
+        execute: () => ({ kind: "refused", refusal: failure })
+    }, (entry) => entry.run([])), { message: "Term At Target couldn't finish\n\n\u{2068}Cannot finish.\u{2069}" });
+});
 
-    for (const execute of [() => ({ kind: "refused", refusal: failure }), () => { throw failure; }]) {
-        assert.throws(() => withStandIns({
-            createMacHost: () => ({
-                report() {
-                    throw new Error("no alert");
-                }
-            }),
-            execute
-        }, (entry) => entry.run([])), (error) => error === failure);
-    }
+test("Shortcuts receives the original failure if its report cannot be rendered", () => {
+    const failure = { get message() { throw new Error("cannot render"); } };
+    assert.throws(() => withStandIns({
+        createMacHost: () => ({ locale: "en", report: () => { throw new Error("no alert"); } }),
+        execute: () => { throw failure; }
+    }, (entry) => entry.run([])), (error) => error === failure);
 });
 
 test("the production entry exports only run", () => {

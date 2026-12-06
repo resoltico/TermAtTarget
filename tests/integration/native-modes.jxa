@@ -20,11 +20,30 @@ function superviseMode(bridge, files, base) {
     return {
         quiet: ran("exit 0"),
         failing: ran("printf oops >&2; exit 3"),
+        signalled: ran("kill -SEGV $$"),
         lingering: ran("(sleep 20 >&2 &); exit 1"),
         flood: ran("exec /usr/bin/yes >&2"),
         stubborn: ran("trap '' TERM; while :; do sleep 1; done"),
         unstartable: unstartable
     };
+}
+
+/* Run the real workflow, counting calls to the launch port. */
+function terminalMode(host, path, id) {
+    "use strict";
+    let launches = 0;
+    const ports = Object.assign({}, host, {
+        preferences: { load: function () { return { terminal: id, folder: "inside", link: "follow" }; } },
+        terminals: {
+            isInstalled: host.terminals.isInstalled,
+            launch: function (request) {
+                launches += 1;
+                return host.terminals.launch(request);
+            }
+        }
+    });
+    const result = __TermAtTarget.execute(path, ports);
+    return { kind: result.kind, refusal: result.refusal?.kind, launches: launches };
 }
 
 /* Each question, shown by the real Standard Additions with exactly the
@@ -44,7 +63,7 @@ function dialogsMode(host, base) {
             return app.displayAlert(text, Object.assign({}, options, { givingUpAfter: 1 }));
         }
     };
-    const questions = __TermAtTarget.createQuestions(timed);
+    const questions = __TermAtTarget.createQuestions(timed, host.locale);
     const ports = Object.assign({}, host, questions, {
         preferences: { load: function () { return { terminal: null, folder: null, link: null }; } }
     });
@@ -57,7 +76,7 @@ function dialogsMode(host, base) {
         start: refusal(function () { askInRun([]); }),
         folder: refusal(function () { askInRun([base + "/Demo.app"]); }),
         link: refusal(function () { askInRun([base + "/relative-link"]); }),
-        alert: refusal(function () { __TermAtTarget.createFailureReport(timed)(new Error("A failure, shown for a second.")); })
+        alert: refusal(function () { __TermAtTarget.createFailureReport(timed, host.locale)(new Error("A failure, shown for a second.")); })
     };
 }
 

@@ -19,6 +19,7 @@ import { invokeRequest, requireIdle } from "./request.mjs";
  */
 const require = createRequire(import.meta.url);
 const { failureReport } = require("../../../src/core/failure-report.js");
+const { SOURCE_LOCALE } = require("../../../src/core/messages.js");
 const { refuse } = require("../../../src/core/outcomes.js");
 const STAGED_ARTIFACT = path.join(HARNESS_DIRECTORY, "artifact.jxa");
 const DOMAIN = "\"com.resoltico.TermAtTarget\"";
@@ -103,21 +104,21 @@ export function runRoute(route, items) {
     });
 }
 
-async function withRefusalTitle(request, run) {
-    const { heading, message } = failureReport(refuse("multipleSelection"));
+export async function withRefusalTitle(artifact, request, run) {
+    const { heading, message } = failureReport(SOURCE_LOCALE, refuse("multipleSelection"));
     const title = `${heading} (QA ${request})`;
-    const production = await readFile(STAGED_ARTIFACT, "utf8");
+    const production = await readFile(artifact, "utf8");
     const original = JSON.stringify(heading);
 
     if (production.split(original).length !== 2) {
         throw new Error("The staged artifact must contain exactly one multiple-selection heading.");
     }
 
-    await writeFile(STAGED_ARTIFACT, production.replace(original, JSON.stringify(title)));
+    await writeFile(artifact, production.replace(original, JSON.stringify(title)));
     try {
         return await run({ title, message });
     } finally {
-        await writeFile(STAGED_ARTIFACT, production);
+        await writeFile(artifact, production);
     }
 }
 
@@ -134,5 +135,5 @@ async function refusedResult(route, items, expected) {
 
 export function runRefused(route, items) {
     return invokeRequest(HARNESS_DIRECTORY,
-        (request) => withRefusalTitle(request, (expected) => refusedResult(route, items, expected)));
+        (request) => withRefusalTitle(STAGED_ARTIFACT, request, (expected) => refusedResult(route, items, expected)));
 }

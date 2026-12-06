@@ -41,7 +41,7 @@ test("what osascript passes is taken as it is", () => {
     assert.deepEqual(selectionOf([]), []);
 });
 
-const UNRECOGNISED = /^Error: Shortcuts passed its input in a form this version does not recognise\.$/u;
+const UNRECOGNISED = { kind: "shortcutsInput", params: {} };
 
 test("a nested list that is not exactly the measured envelope is refused by name", () => {
     // A nested list is never a selection osascript passes, so it is the

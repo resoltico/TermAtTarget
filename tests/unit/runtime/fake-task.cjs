@@ -28,6 +28,9 @@ function scriptedTask(options, state, events) {
             failIfDue(options, state, "pid");
             return "4242";
         },
+        get terminationReason() {
+            return options.terminationReason;
+        },
         get terminationStatus() {
             failIfDue(options, state, "status");
             return options.status;
@@ -76,7 +79,7 @@ function namespace(task, options, state, events) {
 
 function fakeTask(given = {}) {
     const options = {
-        start: true, status: 0, runsFor: 0.1, sleepTakes: null, exitsAt: Infinity,
+        start: true, status: 0, terminationReason: "1", runsFor: 0.1, sleepTakes: null, exitsAt: Infinity,
         termTakes: 0, killTakes: 0, terminateThrows: false, failsAt: {}, ...given
     };
     const events = [];

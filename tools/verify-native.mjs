@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { completeHeadlessCases } from "../tests/integration/headless-cases.mjs";
-import { EXPECTED, NAMES } from "../tests/integration/presentation-corpus.mjs";
+import { EXPECTED_INPUTS, NAMES } from "../tests/integration/presentation-corpus.mjs";
 
 const [, , reportFile, artifactFile, commit] = process.argv;
 const report = JSON.parse(await readFile(reportFile, "utf8"));
@@ -13,20 +13,23 @@ if (!/^[\da-f]{40}$/u.test(commit) || report.source?.commit !== commit ||
     throw new Error("Native evidence must qualify this commit and these artifact bytes from a clean checkout.");
 }
 
-const EXIT_STATUS = { quiet: 0, failing: 3, lingering: 1 };
+const FINISHED = {
+    quiet: { status: 0, reason: 1 }, failing: { status: 3, reason: 1 },
+    lingering: { status: 1, reason: 1 }, signalled: { status: 11, reason: 2 }
+};
 
 function verifiedSupervisor(supervisor) {
-    return Object.entries(EXIT_STATUS).every(([name, status]) =>
-        supervisor?.[name]?.finished === true && supervisor[name].status === status) &&
+    return Object.entries(FINISHED).every(([name, { status, reason }]) =>
+        supervisor?.[name]?.finished === true && supervisor[name].status === status && supervisor[name].terminationReason === reason) &&
         supervisor.flood?.finished === false && supervisor.flood.stopped === true &&
         supervisor.stubborn?.finished === false && supervisor.stubborn.stopped === false &&
         supervisor.unstartable === "native";
 }
 
 function verifiedPresentation(presentation) {
-    return presentation?.paritySamples === NAMES.length && presentation.expectedSamples === EXPECTED.length &&
+    return presentation?.paritySamples === NAMES.length && presentation.expectedSamples === EXPECTED_INPUTS.length &&
         isDeepStrictEqual(presentation.parityInputs, NAMES) &&
-        isDeepStrictEqual(presentation.expectedInputs, EXPECTED.map(([input]) => input));
+        isDeepStrictEqual(presentation.expectedInputs, EXPECTED_INPUTS);
 }
 
 if (report.result !== "passed" || report.architecture !== "arm64" ||

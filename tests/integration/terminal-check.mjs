@@ -4,7 +4,7 @@
  * the shell it starts found at that folder exactly by asking the kernel.
  */
 import { spawnSync } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { chmod, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -37,23 +37,53 @@ function hostileName(terminal) {
         : `${terminal.id} cwd ' $HOME \`x\`; & \u{1F600}`;
 }
 
-// One window in the app with this id, its shell found at the folder, then ended.
+async function checkOpened(result, folder, id) {
+    if (result.kind !== "opened" || result.launches !== 1) {
+        throw new Error(`Expected one ${id} launch at ${JSON.stringify(folder)}: ${JSON.stringify(result)}.`);
+    }
+
+    const shell = await shellAt(folder, 30000);
+
+    if (shell === null) {
+        throw new Error(`No ${id} shell reached ${JSON.stringify(folder)} within 30 seconds.`);
+    }
+
+    // The exact fixture is unique to this invocation.
+    await sleep(SHELL_LIFE_MS);
+    if (await shellAt(folder, 1000) === shell) {
+        process.kill(shell, "SIGHUP");
+    }
+    console.log(`PASS: ${id}'s shell (pid ${shell}) reached ${JSON.stringify(folder)} exactly.`);
+}
+
 async function opensAt(invoke, temp, id) {
     const hostile = path.join(temp, hostileName(TERMINALS.find((terminal) => terminal.id === id)));
 
     await mkdir(hostile);
-    invoke("terminal", hostile, id);
+    await checkOpened(invoke("terminal", hostile, id), hostile, id);
+}
 
-    const shell = await shellAt(hostile, 15000);
+const SEARCH_ONLY = 0o100;
+const OWNER_ACCESS = 0o700;
 
-    if (shell === null) {
-        throw new Error(`No ${id} shell reached ${JSON.stringify(hostile)} within 15 seconds.`);
+async function checkSearchOnly(invoke, temp, id) {
+    const folder = path.join(temp, `${id}-search-only`);
+
+    await mkdir(folder, { mode: SEARCH_ONLY });
+    try {
+        const result = invoke("terminal", folder, id);
+
+        if (id === "ghostty") {
+            if (result.kind !== "refused" || result.refusal !== "terminalNeedsReadableFolder" || result.launches !== 0) {
+                throw new Error(`Ghostty search-only folder was not refused before launch: ${JSON.stringify(result)}.`);
+            }
+            console.log("PASS: Ghostty refused the search-only folder before launch.");
+        } else {
+            await checkOpened(result, folder, id);
+        }
+    } finally {
+        await chmod(folder, OWNER_ACCESS);
     }
-
-    // The window is this test's own: ending its shell closes it.
-    await sleep(SHELL_LIFE_MS);
-    process.kill(shell, "SIGHUP");
-    console.log(`PASS: ${id}'s shell (pid ${shell}) is at the hostile path exactly.`);
 }
 
 export async function checkSelectionCwd(invoke, temp) {
@@ -87,6 +117,7 @@ export async function checkTerminals(invoke, temp) {
         const wasRunning = isRunning(id);
 
         await opensAt(invoke, temp, id);
+        await checkSearchOnly(invoke, temp, id);
 
         if (!wasRunning) {
             quit(id);

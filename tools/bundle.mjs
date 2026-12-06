@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { build } from "esbuild";
@@ -70,9 +72,39 @@ export async function renderBundle(entry, base = root) {
     return { code: result.outputFiles[0].text, inputs };
 }
 
-function headerFor(meta) {
+const SHORT_REVISION_LENGTH = 12;
+
+function checkoutIdentity(base, version, homepage) {
+    const git = (...args) => execFileSync("git", args, { cwd: base, encoding: "utf8" }).trim();
+    const commit = git("rev-parse", "HEAD");
+    const dirty = git("status", "--porcelain") !== "";
+    const detail = dirty ? "built from uncommitted changes" : "unreleased build";
+
+    return { version: `${version}+dev.${commit.slice(0, SHORT_REVISION_LENGTH)}${dirty ? ".dirty" : ""}`, source: `${homepage}/tree/${commit} (${detail})` };
+}
+
+function buildIdentity(base, { version, homepage }, releaseTag) {
+    const tag = `v${version}`;
+    const taggedSource = `${homepage}/tree/${tag}`;
+
+    if (releaseTag !== undefined) {
+        if (releaseTag !== tag) {
+            throw new Error(`TERM_AT_TARGET_RELEASE_TAG must be ${tag}, received ${JSON.stringify(releaseTag)}.`);
+        }
+
+        return { version, source: taggedSource };
+    }
+
+    if (!existsSync(path.join(base, ".git"))) {
+        return { version: `${version}+dev.archive`, source: `${taggedSource} (approximate; built from a source archive)` };
+    }
+
+    return checkoutIdentity(base, version, homepage);
+}
+
+function headerFor(meta, identity) {
     return `/*
- * ${meta.title} ${meta.version}
+ * ${meta.title} ${identity.version}
  * ${meta.homepage}
  *
  * Copyright (c) ${meta.copyright}
@@ -81,7 +113,7 @@ function headerFor(meta) {
  * You may redistribute or modify this program under the GNU Affero General
  * Public License, version 3 only. It comes WITHOUT ANY WARRANTY.
  * https://www.gnu.org/licenses/agpl-3.0.html
- * Corresponding Source: ${meta.homepage}/tree/v${meta.version}
+ * Corresponding Source: ${identity.source}
  *
  * Generated file; do not edit. Comments are stripped on build: the sources
  * they came from are at the address above. The notice the Unicode data tables
@@ -92,14 +124,15 @@ function headerFor(meta) {
 `;
 }
 
-export async function renderRelease(base = root) {
+export async function renderRelease(base = root, { releaseTag } = { releaseTag: process.env.TERM_AT_TARGET_RELEASE_TAG }) {
     const modules = await checkGraph(base);
     const meta = await metadata(base);
+    const identity = buildIdentity(base, meta, releaseTag);
     const bundled = await renderBundle(ENTRY, base);
 
     assertBundled(modules, bundled.inputs);
 
-    return `${headerFor(meta)}${bundled.code}function run(input, parameters) {\n    return ${GLOBAL}.run(input);\n}\n`;
+    return `${headerFor(meta, identity)}${bundled.code}function run(input, parameters) {\n    return ${GLOBAL}.run(input);\n}\n`;
 }
 
 export function renderManifest(artifact) {

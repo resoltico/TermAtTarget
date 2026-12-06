@@ -1,9 +1,9 @@
 "use strict";
 
 const { selectedPath } = require("./paths.js");
-const { isCancellation, isRefusal, refuse, withMissingFile } = require("./outcomes.js");
+const { isCancellation, isFault, isRefusal, refuse, withMissingFile } = require("./outcomes.js");
 const { askAnswer, startQuestion } = require("./questions.js");
-const { validateDirectory } = require("./resolve.js");
+const { validateDirectory, withLinkLimit } = require("./resolve.js");
 const { destination } = require("./plan.js");
 const { START, SETUP, terminalApp } = require("./vocabulary.js");
 const { KEYS, knownSetting, settingsFrom } = require("./settings.js");
@@ -50,37 +50,16 @@ function installed(id, terminals) {
     return terminal;
 }
 
-// An alternative is advice only. If its validation fails, omit the advice.
-function usableParent(path, files) {
-    if (path === null || path.includes("$")) {
-        return false;
-    }
-
-    try {
-        validateDirectory(path, files);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-function assertLiteral(terminal, plan, files) {
-    if (terminal.readsVariables && plan.path.includes("$")) {
-        throw refuse("terminalReadsVariables", {
-            terminal: terminal.id, path: plan.path, parentOfferedAndUsable: usableParent(plan.offeredParent, files)
-        });
-    }
-}
-
 function open(selection, saved, host) {
     const settings = settingsFrom(saved);
     const terminal = installed(settings.terminal, host.terminals);
-    const request = { terminal: terminal.name, ask: host.ask, chooseFolder: () => host.chooseFolder(terminal.name) };
-    const plan = destination(selection, settings, host.files, request);
-    const { path } = plan;
+    const request = { ask: host.ask, chooseFolder: () => host.chooseFolder(terminal.name) };
+    const path = destination(selection, settings, host.files, request);
 
-    withMissingFile(() => validateDirectory(path, host.files), (native) => refuse("destinationMissing", { path, native }));
-    assertLiteral(terminal, plan, host.files);
+    const subject = selection?.path ?? path;
+
+    withLinkLimit(subject, () => withMissingFile(() => validateDirectory(path, host.files, terminal, subject),
+        (native) => refuse("destinationMissing", { path, native })));
     const openRequest = { terminal: terminal.id, path };
     host.terminals.launch(openRequest);
     return { kind: "opened", ...openRequest };
@@ -104,6 +83,10 @@ function execute(input, host) {
     } catch (error) {
         if (isCancellation(error)) {
             return { kind: "cancelled" };
+        }
+
+        if (isFault(error) && error.kind === "permissionDenied") {
+            return { kind: "refused", refusal: refuse("locationUnreadable", { path: error.params.path }) };
         }
 
         if (isRefusal(error)) {

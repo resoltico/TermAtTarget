@@ -61,9 +61,7 @@ test("one link past the budget is refused, however the chain is named", () => {
     }));
 });
 
-test("an alias cycle of any length is refused as a cycle, before the budget", () => {
-    // Aliases resolve one hop at a time, so a cycle of them is caught by the
-    // revisit itself -- with its own message, long before the budget runs out.
+test("an alias cycle of any length exhausts the shared budget", () => {
     const CYCLE = fc.integer({ min: 1, max: 12 }).chain((length) => names(length));
 
     fc.assert(fc.property(CYCLE, (ring) => {
@@ -73,7 +71,7 @@ test("an alias cycle of any length is refused as a cycle, before the budget", ()
             items[`/${name}`] = alias(`/${ring[(index + 1) % ring.length]}`);
         });
 
-        assert.throws(() => resolveTarget(`/${ring[0]}`, fixture(items)), { kind: "linkCycle", params: { path: `/${ring[0]}` } });
+        assert.throws(() => resolveTarget(`/${ring[0]}`, fixture(items)), { kind: "tooManyLinks", params: { path: `/${ring[0]}` } });
     }));
 });
 
@@ -89,7 +87,7 @@ test("a link partway through a path is followed before '..' is applied", () => {
             [`/${far}/${end}`]: directory
         });
 
-        assert.equal(physicalPath(`/${base}/${hop}/../${end}`, io, { links: 0 }), `/${far}/${end}`);
+        assert.equal(physicalPath(`/${base}/${hop}/../${end}`, io), `/${far}/${end}`);
     }));
 });
 

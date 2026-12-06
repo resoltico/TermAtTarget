@@ -3,10 +3,10 @@
 const { failureReport } = require("../core/failure-report.js");
 const { alert } = require("./standard-additions.js");
 
-function createFailureReport(app) {
+function createFailureReport(app, locale) {
     return (error) => {
-        const { heading, message } = failureReport(error);
-        alert(app, heading, message);
+        const { heading, message } = failureReport(locale, error);
+        alert(app, locale, heading, message);
     };
 }
 

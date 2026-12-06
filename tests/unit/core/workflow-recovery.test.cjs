@@ -20,30 +20,16 @@ function kitty(entries, overrides = {}, folder = "ask") {
     return fixture({ [UNSAFE]: { kind: "directory" }, ...entries }, overrides, { terminal: "kitty", folder });
 }
 
-function kittyRefusal(io, input, usable) {
-    assertRefused(execute(input, hostFor(io)), "terminalReadsVariables", {
-        terminal: "kitty", path: UNSAFE, parentOfferedAndUsable: usable
-    });
+function kittyRefusal(io, input) {
+    assertRefused(execute(input, hostFor(io)), "terminalReadsVariables", { terminal: "kitty", path: UNSAFE });
     assert.equal(calls(io).includes("launch"), false);
 }
 
-test("a kitty run can suggest the parent only after an offered and usable alternative", () => {
-    kittyRefusal(kitty({}), UNSAFE, true);
-    kittyRefusal(kitty({}, {
-        canEnter(path) {
-            if (path === "/work") {
-                throw fault("native", { ...native(path), code: 257 });
-            }
-            return true;
-        }
-    }), UNSAFE, false);
-});
-
-test("kitty file, chooser and fixed folder policies never offer a parent remedy", () => {
-    kittyRefusal(kitty({ [`${UNSAFE}/file`]: { kind: "file" } }), `${UNSAFE}/file`, false);
-    kittyRefusal(kitty({}, { chooseFolder: () => UNSAFE }), null, false);
-    kittyRefusal(kitty({}, {}, "inside"), UNSAFE, false);
-    kittyRefusal(kitty({ [`${UNSAFE}/child`]: { kind: "directory" } }, {}, "parent"), `${UNSAFE}/child`, false);
+test("kitty refuses a chosen folder, a file's parent and a fixed folder policy when the destination contains a dollar", () => {
+    kittyRefusal(kitty({ [`${UNSAFE}/file`]: { kind: "file" } }), `${UNSAFE}/file`);
+    kittyRefusal(kitty({}, { chooseFolder: () => UNSAFE }), null);
+    kittyRefusal(kitty({}, {}, "inside"), UNSAFE);
+    kittyRefusal(kitty({ [`${UNSAFE}/child`]: { kind: "directory" } }, {}, "parent"), `${UNSAFE}/child`);
 });
 
 test("a broken alias offers a rerun choice only when the alias question was asked", () => {
@@ -67,8 +53,8 @@ function missingSelectionIO(error) {
     return fixture({}, { inspect() { throw error; } });
 }
 
-function missingTargetIO(policy) {
-    const io = fixture({ [LINK]: { kind: "symlink", target: NO_TARGET } }, {}, { link: policy });
+function missingTargetIO(policy, target = NO_TARGET, entries = {}) {
+    const io = fixture({ [LINK]: { kind: "symlink", target }, ...entries }, {}, { link: policy });
     const { inspect } = io;
     io.inspect = (path) => {
         if (path === NO_TARGET) {
@@ -93,6 +79,19 @@ test("following a dangling link identifies the link and failing target", () => {
         const io = missingTargetIO(policy);
 
         assertRefused(execute(input, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), stayOffered });
+        assert.equal(calls(io).includes("launch"), false);
+    }
+});
+
+test("following an indirect link reports the path where resolution encountered a missing component", () => {
+    const missingChild = `${NO_TARGET}/child`;
+    const second = "/work/second";
+    const entries = { [second]: { kind: "symlink", target: missingChild } };
+
+    for (const [target, links] of [[missingChild, {}], [second, entries]]) {
+        const io = missingTargetIO("follow", target, links);
+
+        assertRefused(execute(LINK, hostFor(io)), "linkTargetMissing", { path: LINK, native: native(NO_TARGET), stayOffered: false });
         assert.equal(calls(io).includes("launch"), false);
     }
 });
@@ -139,4 +138,29 @@ test("a permission fault or an unexpected error during link following keeps its 
         assert.throws(() => execute(LINK, hostFor(io)), (caught) => caught === error);
         assert.equal(calls(io).includes("launch"), false);
     }
+});
+
+test("a classified filesystem permission denial becomes a location refusal without launching", () => {
+    const io = missingSelectionIO(fault("permissionDenied", { ...native(NO_TARGET), code: 257 }));
+
+    assertRefused(execute(NO_TARGET, hostFor(io)), "locationUnreadable", { path: NO_TARGET });
+    assert.equal(calls(io).includes("launch"), false);
+});
+
+test("a native link limit names the selected path even when validating a different folder", () => {
+    const details = fault("symlinkLoop", { ...native("/work"), code: 256 });
+    const direct = missingSelectionIO(details);
+    const file = "/work/file";
+    const fromParent = fixture({ [file]: { kind: "file" } }, {
+        inspect(path) {
+            if (path === file) {
+                return { kind: "file" };
+            }
+            throw details;
+        }
+    });
+
+    assertRefused(execute(NO_TARGET, hostFor(direct)), "tooManyLinks", { path: NO_TARGET });
+    assertRefused(execute(file, hostFor(fromParent)), "tooManyLinks", { path: file });
+    assert.equal(calls(fromParent).includes("launch"), false);
 });

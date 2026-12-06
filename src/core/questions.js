@@ -1,9 +1,10 @@
 "use strict";
 
 const { presentLocation } = require("./present.js");
+const { refusalBody } = require("./failure-report.js");
 const { fault } = require("./outcomes.js");
 const { render } = require("./messages.js");
-const { FOLDER, LINK, START, SETUP } = require("./vocabulary.js");
+const { FOLDER, LINK, START, SETUP, answerLabel } = require("./vocabulary.js");
 
 function startQuestion(terminal, reason) {
     const ready = reason === SETUP.READY;
@@ -53,8 +54,10 @@ const TEXT = {
 
         return via === null ? prompt : `${prompt}\n${render(locale, `folder.via.${via}`)}`;
     },
-    link(locale, { terminal, name, parent, via }) {
-        return render(locale, `link.${via}`, { terminal, name, parent });
+    link(locale, { terminal, name, parent, via }, omission) {
+        const id = omission ? `link.${via}.followOnly` : `link.${via}`;
+
+        return render(locale, id, { terminal, name, parent });
     }
 };
 
@@ -69,13 +72,18 @@ function askAnswer(question, ask) {
 }
 
 function questionText(question, locale) {
-    return TEXT[question.id](locale, question.params);
+    const { omission } = question;
+    const prompt = TEXT[question.id](locale, question.params, omission);
+
+    if (omission === undefined) {
+        return prompt;
+    }
+
+    const note = render(locale, "question.unavailable", {
+        action: answerLabel(locale, omission.answer, question.params.via)
+    });
+
+    return `${prompt}\n\n${note} ${refusalBody(locale, omission.failure)}`;
 }
 
-function answerLabel(locale, answer, via) {
-    const id = answer === LINK.FOLLOW ? `answer.follow.${via}.action` : `answer.${answer}.action`;
-
-    return render(locale, id);
-}
-
-module.exports = { startQuestion, folderQuestion, linkQuestion, askAnswer, questionText, answerLabel };
+module.exports = { startQuestion, folderQuestion, linkQuestion, askAnswer, questionText };

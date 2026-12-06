@@ -1,10 +1,10 @@
 "use strict";
 
 const { absolutePath, parentPath } = require("./paths.js");
-const { physicalPath, resolveTarget } = require("./resolve.js");
+const { physicalPath, resolveTarget, folderConstraint, withLinkLimit } = require("./resolve.js");
 const { askAnswer, folderQuestion, linkQuestion } = require("./questions.js");
 const { refuse, fault, isFault, withMissingFile } = require("./outcomes.js");
-const { FOLDER, LINK } = require("./vocabulary.js");
+const { FOLDER, LINK, terminalApp } = require("./vocabulary.js");
 
 /*
  * Where the terminal app opens, decided from what was selected.
@@ -19,18 +19,32 @@ const { FOLDER, LINK } = require("./vocabulary.js");
 
 const ROOT = "/";
 
-function folderDestination({ path, via }, settings, files, request) {
-    if (path === ROOT) {
-        return { path, offeredParent: null };
+function availableQuestion(question, constraints) {
+    const answers = question.answers.filter((answer) => constraints[answer] === null);
+
+    if (answers.length === 0) {
+        throw constraints[question.usual];
     }
 
-    const question = settings.folder === FOLDER.ASK ? folderQuestion(path, via, request.terminal, files) : null;
-    const choice = question === null ? settings.folder : askAnswer(question, request.ask);
-    const parent = parentPath(path);
+    const answer = question.answers.find((offered) => constraints[offered] !== null);
 
-    return choice === FOLDER.INSIDE
-        ? { path, offeredParent: question === null ? null : parent }
-        : { path: parent, offeredParent: null };
+    return answer === undefined ? question : {
+        ...question, answers, usual: answers[0], omission: { answer, failure: constraints[answer] }
+    };
+}
+
+function folderDestination({ path, via }, policy, files, { ask, terminal }) {
+    if (path === ROOT) {
+        return path;
+    }
+
+    const parent = parentPath(path);
+    const choice = policy === FOLDER.ASK ? askAnswer(availableQuestion(folderQuestion(path, via, terminal.name, files), {
+        [FOLDER.INSIDE]: folderConstraint(path, files, terminal),
+        [FOLDER.PARENT]: folderConstraint(parent, files, terminal)
+    }), ask) : policy;
+
+    return choice === FOLDER.INSIDE ? path : parent;
 }
 
 // A path ending in "/" cannot name a file, and a Finder alias is a file.
@@ -50,7 +64,7 @@ function assertSlashFits(selection, facts) {
  * it, so a link whose target is gone still opens its own folder.
  */
 function slashedTarget(selection, files) {
-    const path = physicalPath(selection.path, files, { links: 0 });
+    const path = physicalPath(selection.path, files);
     const facts = files.inspect(path);
 
     if (facts.kind !== "directory") {
@@ -66,7 +80,7 @@ function slashedTarget(selection, files) {
  * is the link's own location, which needs no more inspection.
  */
 function followedTarget(path, files, question) {
-    const stayOffered = question !== null;
+    const stayOffered = question?.answers.includes(LINK.STAY) === true;
 
     try {
         return withMissingFile(() => resolveTarget(path, files),
@@ -80,7 +94,7 @@ function followedTarget(path, files, question) {
     }
 }
 
-function standIn(selection, settings, files, request) {
+function standIn(selection, policy, files, { ask, terminal }) {
     const facts = withMissingFile(() => files.inspect(selection.path),
         (native) => refuse("selectionMissing", { path: selection.path, native }));
 
@@ -93,8 +107,11 @@ function standIn(selection, settings, files, request) {
     const checked = selection.slashed ? withMissingFile(() => slashedTarget(selection, files),
         (native) => refuse("linkTargetMissing", { path: selection.path, native, stayOffered: false })) : null;
 
-    const question = settings.link === LINK.ASK ? linkQuestion(selection.path, facts.kind, request.terminal, files) : null;
-    const choice = question === null ? settings.link : askAnswer(question, request.ask);
+    const question = policy === LINK.ASK ? availableQuestion(linkQuestion(selection.path, facts.kind, terminal.name, files), {
+        [LINK.STAY]: folderConstraint(parentPath(selection.path), files, terminal),
+        [LINK.FOLLOW]: null
+    }) : null;
+    const choice = question === null ? policy : askAnswer(question, ask);
 
     if (choice === LINK.STAY) {
         return null;
@@ -103,27 +120,32 @@ function standIn(selection, settings, files, request) {
     return { ...checked ?? followedTarget(selection.path, files, question), via: facts.kind };
 }
 
-function destination(selection, settings, files, request) {
-    if (selection === null) {
-        // Choosing a destination is already an explicit "inside" operation.
-        return { path: absolutePath(files.pathOf(request.chooseFolder())), offeredParent: null };
-    }
-
-    const item = standIn(selection, settings, files, request);
-
+function itemDestination(item, selection, folder, { files, opening }) {
     if (item === null) {
-        return { path: parentPath(selection.path), offeredParent: null };
+        return parentPath(selection.path);
     }
 
     if (item.facts.kind === "directory") {
-        return folderDestination(item, settings, files, request);
+        return folderDestination(item, folder, files, opening);
     }
 
     if (item.facts.kind !== "file") {
         throw fault("unknownItemKind", { path: item.path });
     }
 
-    return { path: parentPath(item.path), offeredParent: null };
+    return parentPath(item.path);
+}
+
+function destination(selection, settings, files, request) {
+    if (selection === null) {
+        // Choosing a destination is already an explicit "inside" operation.
+        return absolutePath(files.pathOf(request.chooseFolder()));
+    }
+
+    const opening = { ask: request.ask, terminal: terminalApp(settings.terminal) };
+    const item = withLinkLimit(selection.path, () => standIn(selection, settings.link, files, opening));
+
+    return itemDestination(item, selection, settings.folder, { files, opening });
 }
 
 module.exports = { destination };

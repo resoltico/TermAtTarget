@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Apply one 32-hop limit to Finder aliases, symbolic links, mixed chains, and links in path prefixes. Name the selected path when the limit is reached.
+- Refuse folders Ghostty cannot read. Folder and link questions omit unavailable destinations and explain why when one choice remains.
+- Explain macOS access denials, including unreadable Finder aliases, and how to check privacy settings. If the alert cannot open, pass its readable text to Shortcuts.
+- Classified missing-item alerts drop the macOS details retained since 3.0.0. Link alerts identify the missing path encountered during resolution.
+- Show accepted syntax for malformed file URLs and give recovery guidance when an item or destination cannot be found.
+- Isolate displayed names and path components to keep right-to-left text in reading order.
+- Use Settings labels in invalid-value alerts. Rename the alias and link setting and its Follow it option. Existing settings carry over.
+- Distinguish an open helper killed by a signal from a normal exit, and report how long the helper waited when the deadline expires.
+- Mark checkout and source-archive builds in the artifact header. Release jobs must supply the matching tag as the build identity.
 - Use Node 26.14.0 or newer to build and check the project.
 - Update ESLint to 10.16.0 and move the mutation runner to glob 15.0.0, with refreshed transitive dependencies.
 - Keep generated QA and release outputs out of mutation sandboxes and give the hosted quality job time to finish uploading evidence.

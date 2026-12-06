@@ -18,10 +18,10 @@ test("the values are the stored format, spelled once", () => {
     assert.deepEqual(LINK, { ASK: "ask", FOLLOW: "follow", STAY: "stay" });
     assert.deepEqual(START, { CHOOSE: "choose", SETTINGS: "settings" });
     assert.deepEqual(TERMINALS, [
-        { id: "terminal", name: "Terminal", readsVariables: false },
-        { id: "ghostty", name: "Ghostty", readsVariables: false },
-        { id: "iterm2", name: "iTerm2", readsVariables: false },
-        { id: "kitty", name: "kitty", readsVariables: true }
+        { id: "terminal", name: "Terminal", readsVariables: false, needsReadableFolder: false },
+        { id: "ghostty", name: "Ghostty", readsVariables: false, needsReadableFolder: true },
+        { id: "iterm2", name: "iTerm2", readsVariables: false, needsReadableFolder: false },
+        { id: "kitty", name: "kitty", readsVariables: true, needsReadableFolder: false }
     ]);
     assert.deepEqual(KEYS, ["terminal", "folder", "link"]);
 });

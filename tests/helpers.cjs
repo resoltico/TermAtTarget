@@ -39,6 +39,7 @@ function filesystem(items, record) {
             record("resolveAlias", path);
             return items[path].target;
         },
+        canRead: () => true,
         canEnter(path) {
             record("validate", path);
             return true;

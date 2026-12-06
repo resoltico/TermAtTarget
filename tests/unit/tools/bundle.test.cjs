@@ -3,6 +3,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const vm = require("node:vm");
+const { execFileSync } = require("node:child_process");
+const { cp, mkdtemp, rm, writeFile } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
 const { jxaWorld } = require("../runtime/fake-jxa.cjs");
 const { box } = require("../runtime/fake-foundation.cjs");
 
@@ -32,8 +36,8 @@ test("the same source renders the same artifact", async () => {
 
 test("the artifact opens with its name, version, AGPL notice and where its source is", async () => {
     const { renderRelease } = await load();
-    const artifact = await renderRelease();
     const { version } = require("../../../package.json");
+    const artifact = await renderRelease(undefined, { releaseTag: `v${version}` });
 
     assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}\n * https://github.com/resoltico/TermAtTarget\n`));
     assert.match(artifact, /\n \* SPDX-License-Identifier: AGPL-3\.0-only\n/u);
@@ -60,7 +64,7 @@ test("the code is minified but its names are kept", async () => {
     const code = artifact.slice(artifact.indexOf("*/\n\n") + 4, artifact.indexOf("/*!"));
 
     assert.ok(code.split("\n").length < 20, "whitespace is removed");
-    assert.match(code, /function folderDestination\(\{path,via\},settings,files,request\)/u);
+    assert.match(code, /function folderDestination\(\{path,via\},policy,files,\{ask,terminal\}\)/u);
 });
 
 test("nothing in it is meant to be edited: there is no configuration to inline", async () => {
@@ -118,6 +122,7 @@ function launchBridge(world, folder) {
     });
     Object.assign(ns.NSFileManager.defaultManager, {
         attributesOfItemAtPathError: () => ({ isNil: () => false, objectForKey: () => box("Directory") }),
+        isReadableFileAtPath: () => true,
         isExecutableFileAtPath: () => true
     });
     ns.NSUserDefaults.standardUserDefaults.persistentDomainForName = () => box({ terminal: "ghostty", folder });
@@ -171,7 +176,62 @@ test("the native entry exports the adapters in the test bundle", async () => {
     vm.runInContext(code, context);
     assert.deepEqual(Object.keys(context[ARTIFACT]).sort(), [
         "createFailureReport", "createFoundation", "createMacHost", "createPreferences",
-        "createQuestions", "execute", "presentName", "readSelection", "supervise", "validateDirectory"
+        "createQuestions", "execute", "failureReport", "presentName", "presentPath", "readSelection", "refuse", "supervise", "terminalApp", "validateDirectory"
     ]);
     assert.equal(typeof context[ARTIFACT].execute, "function");
+});
+
+const { version, homepage } = require("../../../package.json");
+const sourceRoot = path.resolve(__dirname, "../../..");
+const git = (base, ...args) => execFileSync("git", args, { cwd: base, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+async function sourceCopy(context) {
+    const base = await mkdtemp(path.join(tmpdir(), "term-at-target-build-"));
+    context.after(() => rm(base, { recursive: true, force: true }));
+    await Promise.all(["src", "package.json"].map((file) => cp(path.join(sourceRoot, file), path.join(base, file), { recursive: true })));
+    return base;
+}
+
+test("a source archive header marks the version tag as approximate", async (context) => {
+    const { renderRelease } = await load();
+    const artifact = await renderRelease(await sourceCopy(context), {});
+
+    assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}+dev.archive\n`));
+    assert.ok(artifact.includes(`Corresponding Source: ${homepage}/tree/v${version} (approximate; built from a source archive)`));
+});
+
+async function gitSourceCopy(context) {
+    const base = await sourceCopy(context);
+
+    git(base, "init", "-q");
+    git(base, "add", "src", "package.json");
+    git(base, "-c", "user.name=Build Test", "-c", "user.email=build-test$example.invalid",
+        "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fixture", "--no-gpg-sign");
+
+    return { base, sha: git(base, "rev-parse", "HEAD") };
+}
+
+test("a clean development build identifies its exact source commit", async (context) => {
+    const { renderRelease } = await load();
+    const { base, sha } = await gitSourceCopy(context);
+    const artifact = await renderRelease(base, {});
+
+    assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}+dev.${sha.slice(0, 12)}\n`));
+    assert.ok(artifact.includes(`Corresponding Source: ${homepage}/tree/${sha} (unreleased build)`));
+});
+
+test("a dirty build identifies the base commit and calls out the uncommitted changes", async (context) => {
+    const { renderRelease } = await load();
+    const { base, sha } = await gitSourceCopy(context);
+    await writeFile(path.join(base, "untracked.txt"), "Uncommitted.");
+    const artifact = await renderRelease(base, {});
+
+    assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}+dev.${sha.slice(0, 12)}.dirty\n`));
+    assert.ok(artifact.includes(`Corresponding Source: ${homepage}/tree/${sha} (built from uncommitted changes)`));
+});
+
+test("an explicit release tag must match the package version", async () => {
+    const { renderRelease } = await load();
+
+    await assert.rejects(() => renderRelease(undefined, { releaseTag: "v0.0.0" }), /TERM_AT_TARGET_RELEASE_TAG must be v.+received "v0\.0\.0"/u);
 });

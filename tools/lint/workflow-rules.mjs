@@ -59,6 +59,21 @@ export function assertPinned(file, text) {
     }
 }
 
+const RELEASE_JOB = /^ {2}(?<name>[\w-]+):\n(?<body>(?:^ {4,}.*(?:\n|$)|^\n)*)/gmu;
+const RENDERS_ARTIFACT = /\b(?:npm run (?:build|lint|quality|test:integration:macos)|node (?:tools\/(?:build|lint)\.mjs|tests\/integration\/macos\.mjs))(?=\s|$|[;&|])/u;
+const JOB_ENV = /^ {4}env:\n(?<variables>(?:^ {6}.*(?:\n|$))*)/mu;
+const TAG_FROM_REF = /^ {6}TERM_AT_TARGET_RELEASE_TAG: \$\{\{ github\.ref_name \}\}[^\S\n]*$/mu;
+
+export function assertReleaseIdentity(text) {
+    const jobs = text.split(/^jobs:\n/mu)[1] ?? "";
+
+    for (const { groups: { name, body } } of jobs.matchAll(RELEASE_JOB)) {
+        if (RENDERS_ARTIFACT.test(body) && !TAG_FROM_REF.test(JOB_ENV.exec(body)?.groups.variables ?? "")) {
+            throw new Error(`release.yml: ${name} renders the artifact and must set TERM_AT_TARGET_RELEASE_TAG from github.ref_name.`);
+        }
+    }
+}
+
 async function workflowFiles() {
     return selectWorkflows(await readdir(path.join(root, WORKFLOW_ROOT)));
 }
@@ -97,6 +112,15 @@ function withoutActionlint(count, required) {
     return `${count} workflows (actionlint not installed, skipped)`;
 }
 
+async function checkWorkflow(file, read) {
+    const text = await read(file);
+
+    assertPinned(file, text);
+    if (file === "release.yml") {
+        assertReleaseIdentity(text);
+    }
+}
+
 export async function checkWorkflows(options = {}) {
     // The probe is a parameter so that the decision to run actionlint can
     // be tested, not only the two answers it leads to.
@@ -106,7 +130,7 @@ export async function checkWorkflows(options = {}) {
 
     assertWorkflowsFound(found);
 
-    await Promise.all(found.map(async (file) => assertPinned(file, await (options.read ?? readWorkflow)(file))));
+    await Promise.all(found.map((file) => checkWorkflow(file, options.read ?? readWorkflow)));
 
     if (!available) {
         return withoutActionlint(found.length, options.required);

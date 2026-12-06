@@ -1,17 +1,18 @@
 "use strict";
 
-const { refuse, fault } = require("./outcomes.js");
+const { refuse, fault, isFault } = require("./outcomes.js");
 const { checkPathText, absolutePath, parentPath } = require("./paths.js");
 
-// The most links one resolution may follow before it is taken for a cycle.
-const MAX_LINKS = 40;
+// Darwin sys/param.h MAXSYMLINKS. On macOS 27.2.1 (2026-12-06), 32 hops
+// resolved and 33 failed with ELOOP.
+const MAX_LINKS = 32;
 
 // One link followed, against the budget the whole resolution shares.
-function spendLink(budget, path) {
+function spendLink(budget) {
     budget.links += 1;
 
     if (budget.links > MAX_LINKS) {
-        throw refuse("tooManyLinks", { path });
+        throw refuse("tooManyLinks", { path: budget.selected });
     }
 }
 
@@ -22,7 +23,7 @@ function spendLink(budget, path) {
  * it is followed once more.
  */
 function followLinkComponent(state, candidate, io, budget) {
-    spendLink(budget, state.rawPath);
+    spendLink(budget);
 
     const target = checkPathText(io.readLink(candidate));
 
@@ -68,14 +69,14 @@ function stepThrough(state, part, io, budget) {
  * In particular /a/link/../b must visit link before interpreting '..'.
  * Alias files are not traversable directory components on a POSIX filesystem.
  */
-function physicalPath(rawPath, io, budget) {
+function physicalPath(rawPath, io, budget = { links: 0, selected: rawPath }) {
     checkPathText(rawPath);
 
     if (!rawPath.startsWith("/")) {
         throw fault("relativeResolutionPath", { path: rawPath });
     }
 
-    const state = { rawPath, pending: rawPath.split("/"), resolved: [] };
+    const state = { pending: rawPath.split("/"), resolved: [] };
 
     while (state.pending.length > 0) {
         stepThrough(state, state.pending.shift(), io, budget);
@@ -89,41 +90,33 @@ function physicalPath(rawPath, io, budget) {
  * neither. A symbolic link is read before the budget is spent, so a link that
  * cannot be read says so rather than being counted against the cycle limit.
  */
-function nextHop(path, facts, walk) {
+function nextHop(path, parent, facts, walk) {
     if (facts.kind === "alias") {
-        spendLink(walk.budget, walk.selected);
+        spendLink(walk.budget);
         return absolutePath(walk.io.resolveAlias(path));
     }
 
     if (facts.kind === "symlink") {
         const target = checkPathText(walk.io.readLink(path));
 
-        spendLink(walk.budget, walk.selected);
+        spendLink(walk.budget);
 
-        return physicalPath(target.startsWith("/") ? target : `${parentPath(path)}/${target}`, walk.io, walk.budget);
+        return physicalPath(target.startsWith("/") ? target : `${parent}/${target}`, walk.io, walk.budget);
     }
 
     return null;
 }
 
-function visit(visited, path) {
-    if (visited.has(path)) {
-        throw refuse("linkCycle", { path });
-    }
-
-    visited.add(path);
-}
-
 function resolveTarget(selected, io) {
-    const visited = new Set();
-    const walk = { selected, io, budget: { links: 0 } };
+    const walk = { io, budget: { links: 0, selected } };
     let path = selected;
 
     for (;;) {
-        visit(visited, path);
-
         const facts = io.inspect(path);
-        const next = nextHop(path, facts, walk);
+        // Inspecting a leaf lets the filesystem resolve its prefix implicitly.
+        // Count that prefix in this walk even if the leaf has an absolute target.
+        const parent = physicalPath(parentPath(path), io, walk.budget);
+        const next = nextHop(path, parent, facts, walk);
 
         if (next === null) {
             return { path, facts };
@@ -133,20 +126,51 @@ function resolveTarget(selected, io) {
     }
 }
 
+function folderConstraint(path, files, terminal) {
+    if (!files.canEnter(path)) {
+        return refuse("destinationNotEnterable", { path });
+    }
+
+    if (terminal.needsReadableFolder && !files.canRead(path)) {
+        return refuse("terminalNeedsReadableFolder", { terminal: terminal.id, path });
+    }
+
+    if (terminal.readsVariables && path.includes("$")) {
+        return refuse("terminalReadsVariables", { terminal: terminal.id, path });
+    }
+
+    return null;
+}
+
 /*
  * Validate the physical directory while preserving the selected spelling for
  * the handoff and the permission check. Aliases are files on this walk.
  */
-function validateDirectory(path, files) {
-    const physical = physicalPath(path, files, { links: 0 });
+function validateDirectory(path, files, terminal, selected = path) {
+    const physical = physicalPath(path, files, { links: 0, selected });
 
     if (files.inspect(physical).kind !== "directory") {
         throw refuse("destinationGone", { path });
     }
 
-    if (!files.canEnter(path)) {
-        throw refuse("destinationNotEnterable", { path });
+    const failure = folderConstraint(path, files, terminal);
+
+    if (failure !== null) {
+        throw failure;
     }
 }
 
-module.exports = { physicalPath, resolveTarget, validateDirectory, MAX_LINKS };
+// Foundation can encounter the kernel limit before the component walker starts.
+function withLinkLimit(selected, action) {
+    try {
+        return action();
+    } catch (error) {
+        if (isFault(error) && error.kind === "symlinkLoop") {
+            throw refuse("tooManyLinks", { path: selected });
+        }
+
+        throw error;
+    }
+}
+
+module.exports = { physicalPath, resolveTarget, validateDirectory, folderConstraint, withLinkLimit, MAX_LINKS };
