@@ -57,14 +57,15 @@ Choose Done to close Settings. Available settings:
     Terminal app:                       Terminal / Ghostty / iTerm2 / kitty
     When a folder is selected:          Ask each time / Open inside /
                                         Open in parent
-    When an alias or link is selected:    Ask each time / Follow it /
+    When an alias or link is selected:   Ask each time / Follow it /
                                         Open where it is
 
-The defaults are Terminal and Ask each time for folders and Finder aliases.
+The defaults are Terminal and Ask each time for folders, aliases and links.
 Ghostty, iTerm2 and kitty are offered when macOS can find them. Download them
 from their vendors. If macOS cannot find an app you just installed, open it
 once from Applications and try again. Choose another terminal app for a
-folder whose path contains "$", which kitty can expand as a variable.
+folder whose path contains "$", which kitty can expand as a variable, or for
+a folder Ghostty cannot read, which can make it open your home folder.
 
 Shortcuts can pass a symbolic link's target in place of the link, or drop an
 unavailable input. The script applies its rules to the object it receives.

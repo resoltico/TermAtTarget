@@ -13,7 +13,7 @@ copies an object or resolves its alias, the action receives the transformed
 input. Check the input path on the actual host when diagnosing selection
 problems. [Direct-input setup](INSTALL.txt)
 
-The action checks the final directory before handing it to the terminal app.
+The action checks the final folder before handing it to the terminal app.
 The path can retain its selected spelling even when validation traverses a
 symbolic link. When the action follows a Finder alias, it asks macOS to
 resolve it without UI and without mounting volumes. Opening the folder
@@ -22,15 +22,16 @@ mounted filesystem can still block.
 
 Questions and alerts display paths using the escaping rules in
 `src/core/present.js`. Alerts keep the full path and visibly escape controls
-and direction-changing characters. The filesystem and launcher receive the
-path itself.
+and direction-changing characters, then isolate the displayed path components
+for reading order. The filesystem and launcher receive the path itself.
 
 ## Launch and permissions
 
 The launcher passes the destination as a distinct argument to the macOS
 `open` helper through NSTask. The app bundle identifier comes from
 `src/runtime/executables.js`. The core refuses paths a supported app is
-known to reinterpret. [The kitty path rule](README.md#settings)
+known to reinterpret and folders the selected app requires read access to but
+cannot read. [Terminal folder constraints](README.md#settings)
 
 `src/runtime/supervise.js` bounds the wait on a monotonic clock and stops the
 helper through its task object. An unconfirmed request may still reach the
