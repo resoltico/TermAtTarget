@@ -51,7 +51,7 @@ jobs:
           path: |
             reports/
             artifacts/
-          if-no-files-found: error
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
           retention-days: 14
 
   macos-integration:
