@@ -4,7 +4,9 @@ import vocabulary from "../src/core/vocabulary.js";
 
 const terminalIds = vocabulary.TERMINALS.map(({ id }) => id);
 const JSON_INDENT = 2;
-const terminalChecks = ["coldShellCwd", "warmShellCwd", "literalPath", "directoryPermissions", "protectedFolder"];
+const terminalChecks = ["coldShellCwd", "warmShellCwd", "literalPath", "directoryPermissions"];
+const privacyScopes = ["desktop", "documents", "downloads", "networkVolume", "removableVolume"];
+const denialResults = ["observed", "unavailable"];
 const finderChecks = [
     "installation", "update", "uninstall", "file", "folder", "package", "aliasToFile", "aliasToFolder",
     "symbolicLink", "multipleSelection", "noInput", "cancel", "settingsRecovery", "diagnostics",
@@ -21,7 +23,12 @@ function template() {
         artifactSha256: "",
         macOS: { version: "", build: "", architecture: "" },
         shortcutsVersion: "",
-        terminals: Object.fromEntries(terminalIds.map((id) => [id, { version: "", ...flags(terminalChecks, false) }])),
+        shortcutsPrivacy: { scope: "", terminal: "", denial: "" },
+        terminals: Object.fromEntries(terminalIds.map((id) => [id, {
+            version: "",
+            ...flags(terminalChecks, false),
+            protectedFolder: { scope: "", allowed: false, denial: "" }
+        }])),
         finder: flags(finderChecks, false)
     };
 }
@@ -46,6 +53,13 @@ function verifySystem({ macOS, shortcutsVersion }) {
     }
 }
 
+function verifyShortcutsPrivacy(check) {
+    if (!exactKeys(check, ["scope", "terminal", "denial"]) || !privacyScopes.includes(check.scope) ||
+        !terminalIds.includes(check.terminal) || !denialResults.includes(check.denial)) {
+        throw new Error("Finder acceptance must record the Shortcuts privacy test and its denial result.");
+    }
+}
+
 function verifyTerminals(terminals) {
     if (!exactKeys(terminals, terminalIds)) {
         throw new Error("Finder acceptance must test every supported terminal app.");
@@ -54,19 +68,27 @@ function verifyTerminals(terminals) {
     for (const id of terminalIds) {
         const app = terminals[id];
 
-        if (!exactKeys(app, ["version", ...terminalChecks]) || !version(app.version) || !tested(app, terminalChecks)) {
+        if (!exactKeys(app, ["version", ...terminalChecks, "protectedFolder"]) ||
+            !version(app.version) || !tested(app, terminalChecks)) {
             throw new Error(`Finder acceptance must record the tested version and all required checks for ${id}.`);
+        }
+
+        const privacy = app.protectedFolder;
+        if (!exactKeys(privacy, ["scope", "allowed", "denial"]) || !privacyScopes.includes(privacy.scope) ||
+            privacy.allowed !== true || !denialResults.includes(privacy.denial)) {
+            throw new Error(`Finder acceptance must record protected-folder access and the denial result for ${id}.`);
         }
     }
 }
 
 function verify(report, artifactSha256, commit) {
-    if (!exactKeys(report, ["commit", "artifactSha256", "macOS", "shortcutsVersion", "terminals", "finder"]) ||
+    if (!exactKeys(report, ["commit", "artifactSha256", "macOS", "shortcutsVersion", "shortcutsPrivacy", "terminals", "finder"]) ||
         !/^[\da-f]{40}$/u.test(commit) || report.commit !== commit || report.artifactSha256 !== artifactSha256) {
         throw new Error("Finder acceptance must qualify this commit and these artifact bytes.");
     }
 
     verifySystem(report);
+    verifyShortcutsPrivacy(report.shortcutsPrivacy);
     verifyTerminals(report.terminals);
 
     if (!exactKeys(report.finder, finderChecks) || !tested(report.finder, finderChecks)) {

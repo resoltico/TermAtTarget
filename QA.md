@@ -109,9 +109,10 @@ and requires the read to succeed with access granted and fail with access
 denied. It retains a separate report with the JXA digest, macOS build,
 architecture and app versions.
 
-This report covers terminal-side consent in the hosted environment. The
-logged-in Finder acceptance still records the actual Finder invocation,
-Shortcuts-side privacy behavior and Apple Terminal on the tested Mac.
+This production workflow covers terminal-side consent in the hosted
+environment. Its report supplements the Finder release record, which
+identifies the macOS session used for Finder and records the Shortcuts-side
+probe and all supported terminals, including Apple Terminal.
 
 ### Interactive modes
 
@@ -174,12 +175,18 @@ acceptance record for the exact release commit and JXA bytes you tested.
   spellings where the app allows them. Verify any documented refusal. Check
   modes `100`, `300` and `500` against the known app constraints.
 - **Protected folders.** Use disposable files in a folder governed by Files &
-  Folders privacy controls. For each supported terminal, confirm access with
-  both apps allowed, then test with Shortcuts denied and with the terminal
-  denied, one at a time. Exercise a request that reaches the denied operation.
-  Check which app reports the failure and which directory the shell opens.
-  Record any error domain and code locally. The action's success refers to the
-  handoff, so watch for a subsequent refusal by the receiving app. Restore
+  Folders privacy controls. With both apps allowed, verify the shell reaches the
+  intended folder and the receiving app reads a sentinel for every supported
+  terminal. Record the protected resource type for each app. Separately attempt
+  a Shortcuts-side denial with one supported terminal and an independent
+  terminal-side denial for each app. Keep the other app allowed in each case.
+  Use an operation that needs the protected access, then check where the shell
+  opens and which app reports a refusal. A terminal may report its own refusal
+  after macOS accepts the handoff. Record `observed` only with evidence of a
+  denied operation in the app under test. Record `unavailable` if the test
+  environment cannot establish the denied state. Keep the reason, observed
+  behavior and any error domain and code in the local test notes. Investigate
+  unexpected results after a denial is established before publishing. Restore
   the privacy grants after testing. [Files & Folders settings](https://support.apple.com/guide/mac-help/mchld5a35146/mac)
 - **Settings and diagnostics.** Check direct recovery on an unusable setup.
   Check that Use saves, Back discards the draft, and Done closes Settings.
@@ -198,10 +205,10 @@ what passed. Include the candidate commit and JXA digest from the hosted
 report. Use `sw_vers`, `uname -m`, the Shortcuts version and each tested
 terminal version for the environment. Keep personal paths and raw settings
 out of the report. The resulting `finder-acceptance.json` is a maintainer
-attestation, and `native-macos.json` is the hosted automated report. Every
-Finder check and every check for each supported terminal must pass before
-publication. The public release link and paired assets can be checked after
-publication.
+attestation, and `native-macos.json` is the hosted automated report. Publication
+requires passing Finder and terminal checks, including successful protected-folder
+access for every terminal. The attestation reports unavailable denial coverage
+explicitly.
 
 ## Verification limits
 
