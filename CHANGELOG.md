@@ -21,6 +21,7 @@
 ### Contributors
 
 - Use Node 26.15.1 or later to build and check the project.
+- Refresh the development lockfile and update Stryker to 10.3.0, Acorn to 8.19.2, ESLint to 10.17.0, and fast-check to 5.0.1.
 - Re-paste the current loader into optional Shortcuts QA fixtures. The loader reads test artifacts from a private per-user staging directory.
 - Qualify the exact GitHub-built candidate in Finder before publishing. Release assets include the logged-in acceptance record and the hosted macOS report.
 

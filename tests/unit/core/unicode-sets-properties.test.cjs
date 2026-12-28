@@ -36,7 +36,7 @@ test("whatever the encoder writes, the decoder reads back as the same set", asyn
     const RANGE = fc.tuple(fc.integer({ min: 0, max: 0x10FFFF }), fc.integer({ min: 0, max: 300 }))
         .map(([first, length]) => ({ first, last: Math.min(first + length, 0x10FFFF) }));
 
-    fc.assert(fc.property(fc.array(RANGE, { maxLength: 30 }), (ranges) => {
+    await fc.assert(fc.property(fc.array(RANGE, { maxLength: 30 }), (ranges) => {
         const expected = expectedRanges(ranges.map(({ first, last }) => [first, last]));
 
         assert.deepEqual(decode(encodeRanges(ranges)), expected);

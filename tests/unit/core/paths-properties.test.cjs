@@ -43,22 +43,22 @@ function pathOf(components) {
     return `/${components.join("/")}`;
 }
 
-test("a path built from valid components comes back exactly as built", () => {
-    fc.assert(fc.property(COMPONENTS, (components) => {
+test("a path built from valid components comes back exactly as built", async () => {
+    await fc.assert(fc.property(COMPONENTS, (components) => {
         assert.equal(paths.absolutePath(pathOf(components)), pathOf(components));
     }));
 });
 
-test("its file URL, percent-encoded, is decoded exactly once to the same path", () => {
-    fc.assert(fc.property(COMPONENTS, (components) => {
+test("its file URL, percent-encoded, is decoded exactly once to the same path", async () => {
+    await fc.assert(fc.property(COMPONENTS, (components) => {
         const url = `file:///${components.map(encodeURIComponent).join("/")}`;
 
         assert.equal(paths.absolutePath(url), pathOf(components));
     }));
 });
 
-test("a URL whose host is localhost is the same path", () => {
-    fc.assert(fc.property(COMPONENTS, fc.constantFrom("localhost", "LOCALHOST", "LocalHost"),
+test("a URL whose host is localhost is the same path", async () => {
+    await fc.assert(fc.property(COMPONENTS, fc.constantFrom("localhost", "LOCALHOST", "LocalHost"),
         (components, host) => {
             const url = `file://${host}/${components.map(encodeURIComponent).join("/")}`;
 
@@ -66,10 +66,10 @@ test("a URL whose host is localhost is the same path", () => {
         }));
 });
 
-test("absolute input preserves whether a separator followed the final component", () => {
+test("absolute input preserves whether a separator followed the final component", async () => {
     const separator = fc.constantFrom("/", "//", "///");
 
-    fc.assert(fc.property(COMPONENTS, separator, fc.boolean(), fc.boolean(), (components, slash, slashed, url) => {
+    await fc.assert(fc.property(COMPONENTS, separator, fc.boolean(), fc.boolean(), (components, slash, slashed, url) => {
         const names = url ? components.map(encodeURIComponent) : components;
         const text = `${url ? "file://" : ""}${slash}${names.join(slash)}${slashed ? slash : ""}`;
 
@@ -77,47 +77,47 @@ test("absolute input preserves whether a separator followed the final component"
     }));
 });
 
-test("the parent is every component but the last, and the root's parent is root", () => {
-    fc.assert(fc.property(COMPONENTS, (components) => {
+test("the parent is every component but the last, and the root's parent is root", async () => {
+    await fc.assert(fc.property(COMPONENTS, (components) => {
         assert.equal(paths.parentPath(pathOf(components)), pathOf(components.slice(0, -1)));
     }));
 });
 
-test("a . or .. anywhere is refused, rather than resolved lexically", () => {
+test("a . or .. anywhere is refused, rather than resolved lexically", async () => {
     // Resolving it lexically would open a different folder from the one a
     // symbolic link in the path would reach. Select the item itself instead.
     const WITH_DOTS = fc.tuple(fc.array(COMPONENT), fc.constantFrom(".", ".."), fc.array(COMPONENT))
         .map(([before, dots, after]) => pathOf([...before, dots, ...after]));
 
-    fc.assert(fc.property(WITH_DOTS, (path) => {
+    await fc.assert(fc.property(WITH_DOTS, (path) => {
         assert.throws(() => paths.absolutePath(path), { kind: "pathDotComponent", params: {} });
     }));
 });
 
-test("an encoded separator in a file URL is refused, not decoded into a new folder", () => {
+test("an encoded separator in a file URL is refused, not decoded into a new folder", async () => {
     const ENCODED_SLASH = fc.tuple(COMPONENTS, fc.constantFrom("%2F", "%2f"), COMPONENT)
         .map(([components, slash, last]) =>
             `file:///${components.map(encodeURIComponent).join("/")}${slash}${encodeURIComponent(last)}`);
 
-    fc.assert(fc.property(ENCODED_SLASH, (url) => {
+    await fc.assert(fc.property(ENCODED_SLASH, (url) => {
         assert.throws(() => paths.absolutePath(url), { kind: "pathEncodedSeparator", params: {} });
     }));
 });
 
-test("a URL with any other host is refused", () => {
+test("a URL with any other host is refused", async () => {
     const REMOTE = fc.domain().filter((host) => host.toLowerCase() !== "localhost");
 
-    fc.assert(fc.property(REMOTE, COMPONENTS, (host, components) => {
+    await fc.assert(fc.property(REMOTE, COMPONENTS, (host, components) => {
         assert.throws(() => paths.absolutePath(`file://${host}/${components.join("/")}`),
             { kind: "pathNotLocalURL", params: {} });
     }));
 });
 
-test("a lone surrogate anywhere is refused, since it is not text", () => {
+test("a lone surrogate anywhere is refused, since it is not text", async () => {
     const LONE = fc.tuple(COMPONENTS, fc.integer({ min: 0xD800, max: 0xDFFF }))
         .map(([components, unit]) => `${pathOf(components)}${String.fromCharCode(unit)}`);
 
-    fc.assert(fc.property(LONE, (path) => {
+    await fc.assert(fc.property(LONE, (path) => {
         assert.throws(() => paths.absolutePath(path), { kind: "pathNotText", params: {} });
     }));
 });

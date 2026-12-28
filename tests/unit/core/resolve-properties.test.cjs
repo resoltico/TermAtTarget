@@ -48,28 +48,28 @@ function linkChain(entries, aliases) {
     return { items, start: `/${links.at(-1)}`, goal: `/${goal}` };
 }
 
-test("a chain of links within the budget reaches the directory it ends at", () => {
+test("a chain of links within the budget reaches the directory it ends at", async () => {
     const CHAIN = fc.integer({ min: 1, max: LINK_LIMIT }).chain(chainCases);
 
-    fc.assert(fc.property(CHAIN, ([entries, aliases]) => {
+    await fc.assert(fc.property(CHAIN, ([entries, aliases]) => {
         const { items, start, goal } = linkChain(entries, aliases);
 
         assert.deepEqual(resolveTarget(start, fixture(items)), { path: goal, facts: directory });
     }));
 });
 
-test("one link past the budget is refused, however the chain is named", () => {
-    fc.assert(fc.property(chainCases(LINK_LIMIT + 1), ([entries, aliases]) => {
+test("one link past the budget is refused, however the chain is named", async () => {
+    await fc.assert(fc.property(chainCases(LINK_LIMIT + 1), ([entries, aliases]) => {
         const { items, start } = linkChain(entries, aliases);
 
         assert.throws(() => resolveTarget(start, fixture(items)), { kind: "tooManyLinks" });
     }));
 });
 
-test("an alias cycle of any length exhausts the shared budget", () => {
+test("an alias cycle of any length exhausts the shared budget", async () => {
     const CYCLE = fc.integer({ min: 1, max: 12 }).chain((length) => names(length));
 
-    fc.assert(fc.property(CYCLE, (ring) => {
+    await fc.assert(fc.property(CYCLE, (ring) => {
         const items = {};
 
         ring.forEach((name, index) => {
@@ -80,10 +80,10 @@ test("an alias cycle of any length exhausts the shared budget", () => {
     }));
 });
 
-test("a link partway through a path is followed before '..' is applied", () => {
+test("a link partway through a path is followed before '..' is applied", async () => {
     // /base/hop/../end, where hop -> /far/deep. In filesystem order the '..'
     // climbs out of /far/deep, so the answer is /far/end, not /base/end.
-    fc.assert(fc.property(names(5), ([base, hop, far, deep, end]) => {
+    await fc.assert(fc.property(names(5), ([base, hop, far, deep, end]) => {
         const io = fixture({
             [`/${base}`]: directory,
             [`/${base}/${hop}`]: link(`/${far}/${deep}`),
@@ -96,11 +96,11 @@ test("a link partway through a path is followed before '..' is applied", () => {
     }));
 });
 
-test("a relative link target is read from the link's own folder", () => {
+test("a relative link target is read from the link's own folder", async () => {
     // Two folders deep, so that "../" climbs to a folder and not to the root:
     // from the root, "../x" and "x" both land at /x, and a target read from
     // the wrong folder would look right.
-    fc.assert(fc.property(names(5), fc.boolean(), ([top, folder, name, sibling, beside], climbs) => {
+    await fc.assert(fc.property(names(5), fc.boolean(), ([top, folder, name, sibling, beside], climbs) => {
         const io = fixture({
             [`/${top}`]: directory,
             [`/${top}/${folder}`]: directory,
