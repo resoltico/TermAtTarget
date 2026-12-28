@@ -1,0 +1,87 @@
+name: Terminal Privacy Qualification
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: Successful Quality run on this main commit
+        required: true
+        type: string
+      runner:
+        description: Standard macOS runner architecture
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: terminal-privacy-qualification-${{ inputs.candidate_run_id }}
+  cancel-in-progress: false
+jobs:
+  terminal-privacy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Select the qualified candidate
+        id: candidate
+        env:
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+        run: node tools/select-candidate.mjs "$CANDIDATE_RUN_ID" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
+          artifact-ids: ${{ steps.candidate.outputs.source-id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify the retained candidate
+        run: |
+          cd "$RUNNER_TEMP/candidate/dist"
+          shasum --check SHA256SUMS
+      - name: Install Ghostty 1.4.0
+        run: |
+          dmg="$RUNNER_TEMP/ghostty.dmg"
+          mount="$RUNNER_TEMP/ghostty"
+          mkdir "$mount"
+          curl -fsSL --retry 2 -o "$dmg" https://release.files.ghostty.org/1.4.0/Ghostty.dmg
+          printf '%s  %s\n' 3a02075dbd24318d778426af41dee5507d53ecc4578ede96912ec9ce6d18d3e8 "$dmg" | shasum --check
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          ditto "$mount/Ghostty.app" /Applications/Ghostty.app
+          hdiutil detach "$mount"
+          codesign --verify --strict --test-requirement='anchor apple generic and identifier "com.mitchellh.ghostty" and certificate leaf[subject.OU] = "24VZTF6M5V"' /Applications/Ghostty.app
+      - name: Install iTerm2 and kitty
+        run: |
+          zip="$RUNNER_TEMP/iterm2.zip"
+          dmg="$RUNNER_TEMP/kitty.dmg"
+          mount="$RUNNER_TEMP/kitty"
+          mkdir "$mount" "$RUNNER_TEMP/iterm2"
+          curl -fsSL --retry 2 -o "$zip" https://iterm2.com/downloads/stable/iTerm2-3_7_11.zip
+          curl -fsSL --retry 2 -o "$dmg" https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1.dmg
+          printf '%s  %s\n' 78cb4c07841388b04b4d632554c7bed4e6d94f1b1864fc85e1e21ec6e39cee58 "$zip" | shasum --check
+          printf '%s  %s\n' 7a1c492103d7e5ff825351bdda1833bdf6f95d33da9e1ae22e52f61cc5ec013e "$dmg" | shasum --check
+          ditto -x -k "$zip" "$RUNNER_TEMP/iterm2"
+          ditto "$RUNNER_TEMP/iterm2/iTerm.app" /Applications/iTerm.app
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          ditto "$mount/kitty.app" /Applications/kitty.app
+          hdiutil detach "$mount"
+          codesign --verify --strict --test-requirement='anchor apple generic and identifier "com.googlecode.iterm2" and certificate leaf[subject.OU] = "H7V7XYVQ7D"' /Applications/iTerm.app
+          codesign --verify --strict --test-requirement='anchor apple generic and identifier "net.kovidgoyal.kitty" and certificate leaf[subject.OU] = "NTY7FVCEKP"' /Applications/kitty.app
+      - name: Measure both terminal consent states
+        run: bash tests/integration/terminal-privacy/run.sh "$RUNNER_TEMP/candidate/dist" "$RUNNER_TEMP/privacy-report.json"
+      - name: Retain observed results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: terminal-privacy-qualification
+          path: ${{ runner.temp }}/privacy-report.json
+          retention-days: 7
+          if-no-files-found: warn
