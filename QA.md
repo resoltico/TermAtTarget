@@ -100,10 +100,12 @@ new commit. Only successful Quality runs on the exact release commit on
 ### Terminal privacy qualification
 
 Dispatch [Terminal Privacy Qualification](.github/workflows/terminal-privacy-qualification.yml)
-on `main` with that commit's successful Quality run ID. It downloads the
-verified candidate by immutable artifact ID. It runs one disposable hosted
-Mac, installs pinned vendor-signed Ghostty, iTerm2 and kitty builds, and reads
-a synthetic file over a read-only loopback network mount. For each app, the
+on `main` with the candidate's successful Quality run ID. It downloads the
+verified candidate by immutable artifact ID and records the candidate commit.
+Reusing the same run ID lets a later workflow revision qualify those same bytes.
+The workflow installs pinned vendor-signed Ghostty, iTerm2 and kitty builds on
+one disposable hosted Mac and reads a synthetic file over a read-only loopback
+network mount. For each app, the
 test observes real macOS consent, verifies the shell's working directory,
 and requires the read to succeed with access granted and fail with access
 denied. It retains a separate report with the JXA digest, macOS build,
