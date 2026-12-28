@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { shellAt } from "../terminal-cwd.mjs";
 
 const [candidate, reportPath, fixture] = process.argv.slice(2);
+const { CANDIDATE_COMMIT: sourceCommit } = process.env;
+assert.match(sourceCommit ?? "", /^[0-9a-f]{40}$/u, "The privacy report requires the qualified candidate commit.");
 const work = await realpath(await mkdtemp(path.join(tmpdir(), "terminal-privacy-")));
 const marker = "Synthetic Term At Target privacy fixture\n";
 const prefs = "com.resoltico.TermAtTarget";
@@ -25,7 +27,7 @@ const instances = (id) => native("running-terminals", work, id);
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 
 const results = {
-    sourceCommit: process.env.GITHUB_SHA ?? null,
+    sourceCommit,
     scope: "network-volume",
     macOS: call("/usr/bin/sw_vers", ["-productVersion"]),
     macOSBuild: call("/usr/bin/sw_vers", ["-buildVersion"]),

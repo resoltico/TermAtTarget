@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       candidate_run_id:
-        description: Successful Quality run on this main commit
+        description: Successful Quality run on main for the candidate to qualify
         required: true
         type: string
       runner:
@@ -36,7 +36,11 @@ jobs:
         id: candidate
         env:
           CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
-        run: node tools/select-candidate.mjs "$CANDIDATE_RUN_ID" >> "$GITHUB_OUTPUT"
+        run: |
+          [[ "$CANDIDATE_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          candidate_commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN_ID" --jq .head_sha)
+          GITHUB_SHA="$candidate_commit" node tools/select-candidate.mjs "$CANDIDATE_RUN_ID" >> "$GITHUB_OUTPUT"
+          printf 'source-commit=%s\n' "$candidate_commit" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           run-id: ${{ inputs.candidate_run_id }}
@@ -57,7 +61,7 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
           ditto "$mount/Ghostty.app" /Applications/Ghostty.app
           hdiutil detach "$mount"
-          codesign --verify --strict --test-requirement='anchor apple generic and identifier "com.mitchellh.ghostty" and certificate leaf[subject.OU] = "24VZTF6M5V"' /Applications/Ghostty.app
+          codesign --verify --strict --test-requirement '=anchor apple generic and identifier "com.mitchellh.ghostty" and certificate leaf[subject.OU] = "24VZTF6M5V"' /Applications/Ghostty.app
       - name: Install iTerm2 and kitty
         run: |
           zip="$RUNNER_TEMP/iterm2.zip"
@@ -73,9 +77,11 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
           ditto "$mount/kitty.app" /Applications/kitty.app
           hdiutil detach "$mount"
-          codesign --verify --strict --test-requirement='anchor apple generic and identifier "com.googlecode.iterm2" and certificate leaf[subject.OU] = "H7V7XYVQ7D"' /Applications/iTerm.app
-          codesign --verify --strict --test-requirement='anchor apple generic and identifier "net.kovidgoyal.kitty" and certificate leaf[subject.OU] = "NTY7FVCEKP"' /Applications/kitty.app
+          codesign --verify --strict --test-requirement '=anchor apple generic and identifier "com.googlecode.iterm2" and certificate leaf[subject.OU] = "H7V7XYVQ7D"' /Applications/iTerm.app
+          codesign --verify --strict --test-requirement '=anchor apple generic and identifier "net.kovidgoyal.kitty" and certificate leaf[subject.OU] = "NTY7FVCEKP"' /Applications/kitty.app
       - name: Measure both terminal consent states
+        env:
+          CANDIDATE_COMMIT: ${{ steps.candidate.outputs.source-commit }}
         run: bash tests/integration/terminal-privacy/run.sh "$RUNNER_TEMP/candidate/dist" "$RUNNER_TEMP/privacy-report.json"
       - name: Retain observed results
         if: ${{ !cancelled() }}
