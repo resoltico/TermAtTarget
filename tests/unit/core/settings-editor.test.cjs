@@ -35,15 +35,15 @@ test("only verified apps are offered and other settings do not depend on apps", 
     assert.throws(() => editor(NOTHING_SAVED, () => MISSING).choices("terminal"), { kind: "noTerminalInstalled" });
 });
 
-test("saving once updates the visible value without altering the input snapshot", () => {
+test("saving a folder or link preference updates the value without consulting terminals", () => {
     const saved = { ...NOTHING_SAVED, link: "LINK" };
-    const model = editor(saved);
+    const model = editor(saved, assert.fail);
     const choice = model.choices("link");
 
     assert.equal(choice.current, null);
     model.save(choice, "stay");
     assert.deepEqual(model.writes, [["link", "stay"]]);
-    assert.equal(model.rows()[2].value, "stay");
+    assert.equal(model.choices("link").current, "stay");
     assert.equal(saved.link, "LINK");
 });
 
@@ -51,8 +51,9 @@ test("validates keys and accepts only known values that were offered", () => {
     const model = editor(NOTHING_SAVED, (id) => id === "terminal" ? VERIFIED : MISSING);
 
     assert.throws(() => model.choices("constructor"), { kind: "invalidAnswer", params: { question: "setting" } });
-    assert.throws(() => model.save(model.choices("terminal"), "ghostty"), { kind: "invalidAnswer" });
-    assert.throws(() => model.save({ key: "link", values: ["parent"] }, "parent"), { kind: "invalidAnswer" });
+    const invalidValue = { kind: "invalidAnswer", params: { question: "settingValue" } };
+    assert.throws(() => model.save(model.choices("terminal"), "ghostty"), invalidValue);
+    assert.throws(() => model.save({ key: "link", values: ["parent"] }, "parent"), invalidValue);
     assert.deepEqual(model.writes, []);
 });
 

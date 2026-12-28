@@ -85,8 +85,11 @@ test("a missing item is reported as missing", () => {
     assert.throws(() => destination(selected("/missing"), DEFAULTS, ...ports(fixture())), /^Error: No such item: \/missing$/u);
 });
 
-test("without a slash, a file is a file", () => {
-    assert.equal(destination(selected("/work/file"), DEFAULTS, ...ports(fixture({ "/work/file": file }))), "/work");
+test("ordinary and special files both use their parent when selected alone", () => {
+    for (const kind of ["file", "special"]) {
+        const io = fixture({ "/work/item": { kind } });
+        assert.equal(destination(selected("/work/item"), DEFAULTS, ...ports(io)), "/work");
+    }
     assert.equal(destination(selected("/work", false), folderAction("inside"), ...ports(fixture({ "/work": directory }))), "/work");
 });
 
@@ -189,8 +192,8 @@ test("a link to the root opens the root without a folder question", () => {
 
 // The plan asks the filesystem and the person through one fixture.
 
-test("a path that ended in / cannot name a file or a Finder alias", () => {
-    for (const kind of ["file", "alias"]) {
+test("a path that ended in / cannot name an ordinary file, special file or Finder alias", () => {
+    for (const kind of ["file", "special", "alias"]) {
         const io = fixture({ "/work/item": { kind } });
 
         assert.throws(

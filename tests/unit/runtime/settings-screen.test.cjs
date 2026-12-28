@@ -64,9 +64,18 @@ test("missing and unverified apps are distinct and an unrecognised value is visi
 
         assert.equal(asked[0].items[0], `Terminal app: Ghostty (${label})`);
         assert.equal(asked[0].items[1], 'When a folder is selected: not recognised ("a\\u{202E}b")');
-        assert.equal(asked[0].options.withPrompt.includes("Terminal app location"), app.kind === "unverified");
+        if (app.kind === "missing") {
+            assert.equal(asked[0].options.withPrompt, "Choose a setting to change:");
+        } else {
+            assert.match(asked[0].options.withPrompt, /^Terminal app location: .*Other\.app/u);
+        }
         assert.deepEqual(asked[1].options.defaultItems, []);
     }
+});
+
+test("the app's location still appears when it is below other rows", () => {
+    const { asked } = open([null], { rows: [ROWS[1], ROWS[0], ROWS[2]] });
+    assert.match(asked[0].options.withPrompt, /^Terminal app location: .*Ghostty\.app/u);
 });
 
 test("duplicate labels fault before a list opens", () => {

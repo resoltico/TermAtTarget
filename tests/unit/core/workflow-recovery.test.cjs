@@ -281,3 +281,12 @@ test("cancelling the shared-folder question leaves no handoff", () => {
     assert.deepEqual(execute(["/work/one", "/work/two"], hostFor(io)), { kind: "cancelled" });
     assert.equal(calls(io).includes("launch"), false);
 });
+
+test("a large shared-folder selection observes the destination once per confirmation phase", () => {
+    const paths = Array.from({ length: 64 }, (_unused, index) => `/work/file-${index}`);
+    const io = fixture(Object.fromEntries(paths.map((path) => [path, { kind: "file" }])));
+
+    assert.deepEqual(execute(paths, hostFor(io)), { kind: "handedOff", terminal: "terminal", path: "/work" });
+    assert.deepEqual(io.events.filter(([name]) => name === "directoryFacts"),
+        [["directoryFacts", "/work"], ["directoryFacts", "/work"]]);
+});

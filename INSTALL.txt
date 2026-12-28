@@ -69,11 +69,12 @@ Update an existing Quick Action
 
 Download the new script. Open your existing Term At Target shortcut and
 replace all the code in its Run JavaScript for Mac Automation action.
-Keep the existing action and
-shortcut to retain the Shortcut Input setup and keyboard shortcut. Saved
-settings live outside the script and carry over. Run the shortcut without
-input and open Settings to check the build identifier, then try it from
-Finder and with your assigned key combination.
+Keep the existing action and shortcut to retain your keyboard shortcut.
+If the action's Input control doesn't show Shortcut Input, select it.
+Remove any extra Finder selection or input conversion actions. Saved
+settings live outside the script and carry over. Run without input and
+open Settings to check the build identifier, then try it from Finder and
+with your assigned keys.
 
 Troubleshooting
 ===============

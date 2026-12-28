@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { terminalApp } = require("../../../src/core/vocabulary.js");
-const { physicalPath, resolveTarget, validateDirectory, MAX_LINKS } = require("../../../src/core/resolve.js");
+const { physicalPath, resolveTarget, validateDirectory, confirmDirectory, MAX_LINKS } = require("../../../src/core/resolve.js");
 const { fixture } = require("../../helpers.cjs");
 
 /*
@@ -240,4 +240,19 @@ test("validating a destination gives its physical walk the full link budget", ()
     assert.doesNotThrow(() => validateDirectory("/work/link1", io, terminalApp("terminal")));
     assert.throws(() => validateDirectory("/work/link0", io, terminalApp("terminal")),
         { kind: "tooManyLinks", params: { path: "/work/link0" } });
+});
+
+test("a changed path spelling is refused even when both names identify one directory", () => {
+    const facts = { kind: "directory", identity: "17:42" };
+    const io = fixture({
+        "/work/link": link("Folder"),
+        "/work/Folder": facts,
+        "/work/folder": facts
+    });
+    const terminal = terminalApp("terminal");
+    const approved = validateDirectory("/work/link", io, terminal);
+    io.items["/work/link"] = link("folder");
+
+    assert.throws(() => confirmDirectory(approved, io, terminal, "/work/link"),
+        { kind: "destinationChanged", params: { path: "/work/Folder" } });
 });

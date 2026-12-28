@@ -74,10 +74,9 @@ test("an unconfirmed launch warns that a terminal may still appear", () => {
     const params = { terminal: "iterm2", path: "/work", seconds: 10 };
     const message = (reason) => failureReport(refuse("launchUnconfirmed", { ...params, reason })).message;
 
-    assert.match(message("timeout"), /hadn't confirmed .* after 10 seconds/u);
-    assert.match(message("completion"), /couldn't confirm/u);
-    assert.match(message("timeout"), /The window may still appear. Check before running/u);
-    assert.match(message("completion"), /The window may still appear. Check before running/u);
+    const warning = " The window may still appear. Check before running Term At Target again.";
+    assert.equal(message("timeout"), `macOS hadn't confirmed the request to open /\u{2068}work\u{2069} in iTerm2 after 10 seconds.${warning}`);
+    assert.equal(message("completion"), `Term At Target couldn't confirm the request to open /\u{2068}work\u{2069} in iTerm2.${warning}`);
 });
 
 test("missing-file recovery identifies the item and only the link target differs", () => {
@@ -152,6 +151,12 @@ test("dismissal performs no action and copying receives the current failure", ()
     actions("Copy Diagnostics…", options);
     assert.deepEqual(picked, [error]);
     assert.throws(() => actions("unknown", options), { kind: "invalidAnswer" });
+});
+
+test("an invalid saved choice also offers direct setup recovery", () => {
+    const error = refuse("settingUnrecognised", { setting: "folder", saved: "/private" });
+    const sent = actions("Close", { error, openSettings: assert.fail, copyDiagnostics: assert.fail });
+    assert.deepEqual(sent[0].options.buttons, ["Settings…", "Copy Diagnostics…", "Close"]);
 });
 
 test("ordinary refusals offer diagnostics only and recovery errors stay visible", () => {

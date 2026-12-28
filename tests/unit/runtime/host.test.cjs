@@ -137,6 +137,7 @@ function assertDiagnosticPreview(host, app, ns) {
         throw Object.assign(new Error("Cancelled."), { errorNumber: -128 });
     };
     host.report(new Error("Private error text."));
+    assert.match(previews[0], /"build": "4\.0\.0"/u);
     assert.match(previews[0], /"outcome": "unexpected"/u);
     assert.doesNotMatch(previews[0], /Private error text/u);
 }

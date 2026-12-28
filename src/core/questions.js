@@ -92,15 +92,13 @@ function questionText(question, locale) {
         }));
     }
 
-    if (omission === undefined) {
-        return paragraphs.join("\n\n");
+    if (omission !== undefined) {
+        const note = render(locale, "question.unavailable", {
+            action: answerLabel(locale, omission.answer, question.params.via)
+        });
+        paragraphs.push(`${note} ${refusalBody(locale, omission.failure)}`);
     }
 
-    const note = render(locale, "question.unavailable", {
-        action: answerLabel(locale, omission.answer, question.params.via)
-    });
-
-    paragraphs.push(`${note} ${refusalBody(locale, omission.failure)}`);
     return paragraphs.join("\n\n");
 }
 
