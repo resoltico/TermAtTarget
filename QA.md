@@ -17,7 +17,7 @@ Use the [contributor setup](CONTRIBUTING.md#build-from-a-checkout), then run
 | Catalog voice | Both message catalogs use contractions, straight apostrophes and “folder”. | A catalog uses “cannot”, “could not”, “directory” or a curly apostrophe. |
 | Repository consistency | Version, package name, Node and npm pins, lockfile engine ranges, language year and repository URL agree where declared. Publication checks that the tagged release notes have a real date. | The lockfile has an older Node minimum, or a release date is February 30. |
 | Workflow tooling and actions | Linux portable jobs use checksum-pinned actionlint. The gate parses workflow YAML and checks action and reusable workflow references for full commit SHAs. | An action uses a version tag in an inline YAML mapping. |
-| Release separation | Explicit publication from the matching tag requires portable success, hosted macOS evidence, a matching Ubuntu rebuild, and logged-in Finder acceptance for the commit and artifact digest. The publishing job installs no dependencies. | A tag alone triggers publication, a report is absent or mismatched, a terminal has no cold or warm check, or a job overrides the release identity. |
+| Release separation | Explicit publication from the matching tag requires immutable artifacts from a successful Quality run, a matching Ubuntu rebuild, and logged-in Finder acceptance for the commit and artifact digest. The publishing job installs no dependencies. | A tag alone triggers publication, evidence is missing or from another commit, a terminal has no cold or warm check, or a job overrides the release identity. |
 | Ignored outputs | Git confirms that the repository's ignore file covers generated directories. Source discovery and ESLint use the shared generated-directory list. | A later ignore rule re-includes the dist directory. |
 | Unicode data | The checked-in Unicode tables are reproduced from the vendored inputs. | A generated range differs from its source data. |
 | Document structure | Markdown has a title and no repeated heading path. | The document's opening section appears a second time. |
@@ -62,11 +62,38 @@ the exact clean commit and artifact. It checks compilation, the detached
 alias volume, the entire fixture inventory and presentation corpus,
 AppKit launch and signing checks, and cross-process preferences.
 
+On GitHub Actions, `source-quality` builds and uploads the script, manifests,
+source archive and native test harness on Linux. Builds on `main` use a
+clean lockfile restore without the Actions npm cache. Only after the
+source job succeeds can the hosted Mac download the exact artifact by ID.
+The Mac runs the suite with the pinned Node and macOS tools, then uploads its
+passed report separately. GitHub retains both artifacts for 30 days. The
+same candidate survives a Mac retry and the release workflow uses the
+passed native report from Quality.
+
 Measured host behavior is documented where it affects the code. See
 `src/runtime/shortcuts-input.js` for the Shortcuts envelope,
 `src/runtime/bridge.js` for Objective-C out-parameters and NSError codes,
 `src/runtime/preferences.js` for named domains, and
 `src/runtime/terminal-apps.js` for app verification and handoff.
+
+### Hosted runner recovery
+
+A newer push supersedes an older run of the same pull request. Pushes to
+`main`, scheduled runs and manual runs have distinct concurrency groups.
+If GitHub cancels the Mac job or cannot assign a runner, rerun only the
+`macos-integration` job in the same Quality run. For example:
+
+```sh
+gh run rerun RUN_ID --job JOB_ID
+```
+
+Use the numeric job ID from the failed job's URL. The retry downloads the
+same source candidate produced by Linux and uploads native evidence for its
+own attempt. If that source artifact is missing or expired, start a fresh
+Quality run on the same ref. If you change the source, run Quality for the
+new commit. Only successful Quality runs on the exact release commit on
+`main` supply publication evidence.
 
 ### Interactive modes
 

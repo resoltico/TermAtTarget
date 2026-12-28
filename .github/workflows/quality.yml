@@ -13,13 +13,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Supersede stale pull request heads without cancelling main qualification.
+  group: quality-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   source-quality:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      candidate-artifact-id: ${{ steps.candidate.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; reference project pin
         with:
@@ -27,8 +30,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0; reference project pin
         with:
           node-version-file: .node-version
-          cache: npm
-      - run: npm install --global "$(node --print 'require("./package.json").packageManager')"
+          package-manager-cache: ${{ github.ref != 'refs/heads/main' }}
+      - run: npm install --global --ignore-scripts "$(node --print 'require("./package.json").packageManager')"
       - id: restore
         run: npm ci --ignore-scripts
       - run: bash tools/install-actionlint.sh
@@ -36,7 +39,28 @@ jobs:
       - name: Run a larger fuzz campaign
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: npm run test:fuzz
-      - run: npm run package
+      - name: Set the release identity for main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          version=$(node --print 'require("./package.json").version')
+          printf 'TERM_AT_TARGET_RELEASE_TAG=v%s\n' "$version" >> "$GITHUB_ENV"
+      - name: Build the candidate and native test harness
+        run: |
+          npm run build
+          node tools/prepare-native.mjs dist/native-test.jxa
+          npm run package
+      - name: Upload source candidate
+        id: candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-candidate-attempt-${{ github.run_attempt }}
+          path: |
+            dist/
+            artifacts/
+            INSTALL.txt
+            LICENSE
+          if-no-files-found: error
+          retention-days: 30
       - name: Audit the full dependency lockfile
         if: >-
           !cancelled() && steps.restore.outcome == 'success' &&
@@ -44,17 +68,16 @@ jobs:
         run: |
           mkdir -p reports
           npm audit --audit --json > reports/npm-audit.json
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: portable-evidence
-          path: |
-            reports/
-            artifacts/
+          name: portable-evidence-attempt-${{ github.run_attempt }}
+          path: reports/
           if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
           retention-days: 14
 
   macos-integration:
+    needs: source-quality
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -64,15 +87,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: npm
-      - run: npm install --global "$(node --print 'require("./package.json").packageManager')"
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npm run test:integration:macos
-      - run: node tools/verify-native.mjs reports/native-macos.json dist/Term-At-Target.jxa "$GITHUB_SHA"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: native-macos-evidence
+          artifact-ids: ${{ needs.source-quality.outputs.candidate-artifact-id }}
+          path: ${{ runner.temp }}/candidate
+      - name: Qualify the exact candidate on macOS
+        env:
+          TERM_AT_TARGET_NATIVE_DIR: ${{ runner.temp }}/candidate/dist
+        run: |
+          (cd "$TERM_AT_TARGET_NATIVE_DIR" && shasum --check SHA256SUMS)
+          node tests/integration/macos.mjs
+          node tools/verify-native.mjs reports/native-macos.json "$TERM_AT_TARGET_NATIVE_DIR/Term-At-Target.jxa" "$GITHUB_SHA"
+      - name: Upload native macOS evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-macos-evidence-attempt-${{ github.run_attempt }}
           path: reports/native-macos.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

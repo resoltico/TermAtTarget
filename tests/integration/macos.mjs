@@ -14,13 +14,13 @@ import { mkdtemp, writeFile, mkdir, rm, realpath } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
-import { root, artifactName, read } from "../../tools/repository.mjs";
-import { renderBundle, renderRelease } from "../../tools/bundle.mjs";
+import { root, artifactName } from "../../tools/repository.mjs";
+import { readNativeInputs } from "./native-inputs.mjs";
 import { checkSelectionCwd, checkTerminals } from "./terminal-check.mjs";
 import { checkOverlappingPreferences, checkPreferences } from "./preferences-check.mjs";
 import { throughShortcuts } from "./shortcuts/route.mjs";
 import { prepareFixtures, prepareChangedAliases, prepareUnreadableAlias, releaseFixtures, aliasToEjectedVolume, isAttached } from "./fixtures.mjs";
-import { completeHeadlessCases, NATIVE_FIXTURES } from "./headless-cases.mjs";
+import { completeHeadlessCases } from "./headless-cases.mjs";
 import { checkPresentation } from "./present-check.mjs";
 
 if (process.platform !== "darwin") {
@@ -74,13 +74,11 @@ function dialogCheck() {
 try {
     await rm(reportPath, { force: true });
     const source = { commit: git("rev-parse", "HEAD"), clean: git("status", "--porcelain") === "" };
-    const production = await renderRelease();
+    const [production, native] = await readNativeInputs(process.env.TERM_AT_TARGET_NATIVE_DIR);
     const productionScript = path.join(temp, artifactName);
-    const native = await renderBundle("tests/integration/entry.cjs");
 
     await writeFile(productionScript, production);
-    await writeFile(script, `${native.code}\nconst NATIVE_FIXTURES = ${JSON.stringify(NATIVE_FIXTURES)};\n${await read("tests/integration/native-modes.jxa")}\n` +
-        `${await read("tests/integration/native-body.jxa")}`);
+    await writeFile(script, native);
     await prepareFixtures(temp);
 
     const compiled = spawnSync("/usr/bin/osacompile", ["-l", "JavaScript", "-o", path.join(temp, "production.scpt"),

@@ -115,9 +115,9 @@ engine in macOS 12.3. The generated script carries the AGPL version 3 only
 notice, matching source address, macOS floor and Unicode data notice.
 Local builds include the abbreviated source commit in the version and mark dirty
 checkouts. Builds from source archives identify that origin and mark the version
-tag link as approximate. Candidate and publication jobs use the same release
-version input in `TERM_AT_TARGET_RELEASE_TAG`. Rendering requires that value
-to match the package version's tag.
+tag link as approximate. Quality derives `TERM_AT_TARGET_RELEASE_TAG` from
+`package.json` when building on `main`. Release rebuilds those bytes with
+the requested tag. Rendering requires that tag to match the package version.
 
 The release includes the paste-ready script and its checksum manifest,
 plain-text `INSTALL.txt`, [LICENSE](LICENSE), the hosted macOS report, the
@@ -132,32 +132,35 @@ create the Quick Action locally in Shortcuts.
    and source link in `INSTALL.txt`. Finalize the dated `CHANGELOG.md`
    section in the commit intended for publication. Work in progress can
    keep its changes in Unreleased.
-2. With the workflow on the default branch, dispatch a candidate from the
-   release commit's branch with publication off. For example:
-
-   ```sh
-   gh workflow run release.yml --ref main -f release_tag=v4.0.0
-   ```
-
-3. After the candidate passes, download its `qualified-release` artifact
-   from the GitHub Actions run. Use the `dist` files and the commit and
-   digest from the hosted report for the
+2. Use a successful [Quality workflow](.github/workflows/quality.yml) run on
+   the exact release commit on `main`. The push to `main` starts Quality.
+   If its artifacts have expired, dispatch Quality again on `main` while
+   it still points to the release commit. For a cancelled job, use the
+   [targeted recovery instructions](QA.md#hosted-runner-recovery).
+3. From that run, download the source candidate and the native macOS
+   evidence from their successful producers. The artifact names start
+   with `source-candidate-attempt-` and `native-macos-evidence-attempt-`.
+   Check the JXA in the source candidate against its manifest. Use its
+   commit and the digest from the hosted report for the
    [logged-in Finder acceptance](QA.md#interactive-acceptance). Save the
    completed JSON as `finder-acceptance.json`.
-4. Push the release tag on that exact commit, then dispatch the workflow
-   from the tag with publication enabled. For example:
+4. Push the release tag on that exact commit, then dispatch the release
+   workflow from the tag with the completed Quality run's numeric ID.
+   For example:
 
    ```sh
    gh workflow run release.yml --ref v4.0.0 -f release_tag=v4.0.0 \
-     -f publish=true -F finder_acceptance=@finder-acceptance.json
+     -f candidate_run_id=123456789 -F finder_acceptance=@finder-acceptance.json
    ```
 
-Publication requires a matching tag, the dated changelog section for that
-version, passing portable and hosted macOS checks, and a read-only Ubuntu
-rebuild that matches the JXA and manifest. The publishing job checks the
-acceptance record's commit, digest and scope against those same bytes. It
-attests each asset and checks that the tag still points to the built commit.
-Its scripts use only Node's built-ins and modules in the checkout.
+Publication checks the matching tag, the dated changelog section for that
+version and a successful Quality run on the exact commit on `main`. It
+selects the immutable artifacts from the actual successful producers, even
+if the Mac job ran in a later attempt. A separate cache-free Ubuntu ARM64
+rebuild must match the JXA and manifest. The publishing job checks both
+reports for the same commit and JXA digest. It attests each release
+asset and checks that the tag still points to the built commit. The publishing
+job uses only Node's built-ins and modules in the checkout.
 
 `npm run package` archives the last commit with `git archive` and writes a
 SHA-256 checksum. Git uses the commit time for archive entries. Commit any

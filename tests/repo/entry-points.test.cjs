@@ -1,11 +1,11 @@
 "use strict";
 
 /*
- * The release workflow's publishing job installs nothing.
+ * The release workflow's selection and publishing jobs install nothing.
  *
  * It holds the write and signing permissions, so the less code that runs there
- * the better -- and all it needs is the release notes, which come out of
- * CHANGELOG.md. Asserted from the import graph rather than by running it, so
+ * the better. They read GitHub's candidate metadata, verify its reports,
+ * and read the notes from CHANGELOG.md. The import graph establishes this, so
  * the answer does not depend on whether node_modules happens to be present.
  */
 
@@ -16,8 +16,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
 
-// Entry points the publishing job runs without `npm ci`.
-const DEPENDENCY_FREE = ["tools/release-notes.mjs", "tools/verify-native.mjs", "tools/verify-finder.mjs"];
+const DEPENDENCY_FREE = ["tools/select-candidate.mjs", "tools/release-notes.mjs", "tools/verify-native.mjs", "tools/verify-finder.mjs"];
 const IMPORT = /^import[^;]*?from\s+"(?<from>[^"]+)";/gmu;
 const REQUIRE = /\brequire\("(?<from>[^"]+)"\)/gu;
 
@@ -54,7 +53,7 @@ function packagesReached(entry) {
     return { seen, bare };
 }
 
-test("the publishing job's entry points reach no installed package", () => {
+test("the release selector and publishing entry points reach no installed package", () => {
     for (const entry of DEPENDENCY_FREE) {
         const { seen, bare } = packagesReached(entry);
 
