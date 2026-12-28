@@ -106,10 +106,14 @@ Reusing the same run ID lets a later workflow revision qualify those same bytes.
 The workflow installs pinned vendor-signed Ghostty, iTerm2 and kitty builds on
 one disposable hosted Mac and reads a synthetic file over a read-only loopback
 network mount. For each app, the
-test observes real macOS consent, verifies the shell's working directory,
-and requires the read to succeed with access granted and fail with access
-denied. It retains a separate report with the JXA digest, macOS build,
-architecture and app versions.
+test verifies the shell's working directory and attempts both macOS consent
+states. Qualification requires the exact read with access granted and a failed
+read with access denied. The report flags consent coverage as unavailable if
+both reads succeed without a prompt. If neither candidate attempt produces a
+fixture shell or receipt, the workflow tries the native macOS open command as
+an independent control. An unavailable native control leaves the handoff
+unqualified. An unexpected result in a measured check fails the workflow.
+The report includes the JXA digest, macOS build, architecture and app versions.
 
 This production workflow covers terminal-side consent in the hosted
 environment. Its report supplements the Finder release record, which
