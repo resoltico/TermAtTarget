@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "packageManager": "npm",
-  "testRunner_comment": "The tap runner executes each test file directly (node <file>), which keeps it in the same process as Stryker coverage hook. Running them via `node --test` forks a child per file, the hook records nothing, and every mutant reports NoCoverage.",
+  "testRunner_comment": "Stryker starts one Node process per test file. Let Node report import failures as TAP without spawning a second test process, so Stryker's coverage hook sees the test.",
   "testRunner": "tap",
   "coverageAnalysis": "perTest",
   "ignorePatterns_comment": "Skip release outputs and Finder metadata. Stryker already excludes reports and its own sandbox.",
@@ -41,6 +41,8 @@
     "nodeArgs": [
       "-r",
       "./tests/unit/fast-check-mutation.cjs",
+      "--test",
+      "--test-isolation=none",
       "--test-reporter=tap"
     ],
     "testFiles": [

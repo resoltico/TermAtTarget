@@ -2,11 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { copyDiagnostics } = require("../../../src/runtime/diagnostics.js");
 const { refuse, fault } = require("../../../src/core/outcomes.js");
-
-// Load the subject within each execution so an import-time defect fails the
-// test in TAP rather than aborting the runner before it can report a result.
-const copyDiagnostics = (...args) => require("../../../src/runtime/diagnostics.js").copyDiagnostics(...args);
 
 function usingClipboard(error, { cancel = false, write = true, architecture = 16777228, alternate = false, localOnly = 1 } = {}) {
     const calls = [];
