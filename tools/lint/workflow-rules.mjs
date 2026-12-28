@@ -70,6 +70,14 @@ export function assertPinned(file, text) {
     assertPinnedJobs(file, jobsFrom(parse(text)));
 }
 
+function assertFailClosed(file, jobs) {
+    for (const [name, job] of Object.entries(jobs)) {
+        if ([job, ...(job.steps ?? [])].some((entry) => Object.hasOwn(entry, "continue-on-error"))) {
+            throw new Error(`${file}: ${name} must not use continue-on-error on jobs or steps.`);
+        }
+    }
+}
+
 const TAG_VARIABLE = "TERM_AT_TARGET_RELEASE_TAG";
 const TAG_FROM_INPUT = /^\$\{\{[ \t]*inputs\.release_tag[ \t]*\}\}$/u;
 
@@ -97,20 +105,6 @@ async function workflowFiles() {
     return selectWorkflows(await readdir(path.join(root, WORKFLOW_ROOT)));
 }
 
-export function probeActionlint(exec = execFileSync) {
-    exec("actionlint", ["--version"], { stdio: "ignore" });
-}
-
-export function hasActionlint(probe = probeActionlint) {
-    try {
-        probe();
-
-        return true;
-    } catch {
-        return false;
-    }
-}
-
 /*
  * Workflows live in one place. Both policy checks consume parsed YAML.
  */
@@ -118,16 +112,22 @@ export function readWorkflow(file, read = readFile) {
     return read(path.join(root, WORKFLOW_ROOT, file), "utf8");
 }
 
-export function runActionlint(files, exec = execFileSync) {
-    exec("actionlint", files, { stdio: "inherit" });
+function runWorkflowTool(tool, args, stdio, exec) {
+    try {
+        exec(tool, args, { stdio });
+    } catch (error) {
+        if (error.code === "ENOENT") {
+            throw new Error(`${tool} is required for workflow checks. Install it as described in CONTRIBUTING.md.`, { cause: error });
+        }
+
+        throw error;
+    }
 }
 
-function withoutActionlint(count, required) {
-    if (required) {
-        throw new Error("actionlint is required for the hosted portable gate.");
-    }
-
-    return `${count} workflows (actionlint not installed, skipped)`;
+export function runActionlint(files, exec = execFileSync) {
+    // actionlint silently disables shell analysis when shellcheck is absent.
+    runWorkflowTool("shellcheck", ["--version"], "ignore", exec);
+    runWorkflowTool("actionlint", ["-shellcheck", "shellcheck", ...files], "inherit", exec);
 }
 
 async function checkWorkflow(file, read) {
@@ -135,15 +135,13 @@ async function checkWorkflow(file, read) {
     const jobs = jobsFrom(workflow);
 
     assertPinnedJobs(file, jobs);
+    assertFailClosed(file, jobs);
     if (file === "release.yml") {
         checkReleaseIdentity(workflow, jobs);
     }
 }
 
 export async function checkWorkflows(options = {}) {
-    // The probe is a parameter so that the decision to run actionlint can
-    // be tested, not only the two answers it leads to.
-    const available = options.available ?? hasActionlint(options.probe);
     const found = options.files ?? await workflowFiles();
     const run = options.run ?? runActionlint;
 
@@ -151,12 +149,6 @@ export async function checkWorkflows(options = {}) {
 
     await Promise.all(found.map((file) => checkWorkflow(file, options.read ?? readWorkflow)));
 
-    if (!available) {
-        return withoutActionlint(found.length, options.required);
-    }
-
-    // A non-zero exit throws, which fails the gate. Injected like the probe,
-    // so both outcomes can be exercised on a machine without actionlint.
     run(found.map((file) => path.join(root, WORKFLOW_ROOT, file)));
 
     return `${found.length} workflows, actionlint passed`;

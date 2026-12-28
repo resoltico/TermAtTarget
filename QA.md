@@ -9,23 +9,24 @@ Use the [contributor setup](CONTRIBUTING.md#build-from-a-checkout), then run
 | --- | --- | --- |
 | Source discovery and syntax | The gate finds repository JavaScript, including configuration and JXA, and parses it with Node. | A new JXA file has a syntax error. |
 | Source text | Literal controls and invisible characters use escapes. Files have a final newline and carry no trailing whitespace or CR characters. | A literal bidi override appears in a string, or a file ends without a newline. |
-| Runtime boundary | The core runs without JXA globals. The lint checks direct preference access and known filesystem-writing names. | A core module reads `ObjC`, or a runtime module calls a Foundation file-writing method. |
+| Runtime boundary | The core runs without JXA globals. The source checks recognize static references to preference, code loading and filesystem-writing APIs. | A core module reads `ObjC`, or a runtime module calls a Foundation file-writing method. |
 | Executable paths | The source gate flags literal paths to executable directories in shipped code. | A runtime module names `/usr/bin/open`. |
 | Module graph and bundle | Production reaches every source module via literal local requires. The graph is acyclic and the core imports no runtime adapter. | A core import points at a runtime file, or a source module is absent from the bundle. |
 | Language target | The artifact parses as ES2022 and the built-in checks target macOS 12.3. | Shipped code calls `Array.prototype.toSorted`. |
 | Settings documentation | README and INSTALL.txt use the core catalog's setting and value labels. | A README settings row omits one of its values. |
 | Catalog voice | Both message catalogs use contractions, straight apostrophes and “folder”. | A catalog uses “cannot”, “could not”, “directory” or a curly apostrophe. |
 | Repository consistency | Version, package name, Node and npm pins, lockfile engine ranges, language year and repository URL agree where declared. Publication checks that the tagged release notes have a real date. | The lockfile has an older Node minimum, or a release date is February 30. |
-| Workflow tooling and actions | Linux portable jobs use checksum-pinned actionlint. The gate parses workflow YAML and checks action and reusable workflow references for full commit SHAs. | An action uses a version tag in an inline YAML mapping. |
-| Release separation | Explicit publication from the matching tag requires immutable artifacts from a successful Quality run, a matching Ubuntu rebuild, and logged-in Finder acceptance for the commit and artifact digest. The publishing job installs no dependencies. | A tag alone triggers publication, evidence is missing or from another commit, a terminal has no cold or warm check, or a job overrides the release identity. |
-| Ignored outputs | Git confirms that the repository's ignore file covers generated directories. Source discovery and ESLint use the shared generated-directory list. | A later ignore rule re-includes the dist directory. |
+| Workflow tooling and actions | The gate requires actionlint and ShellCheck, pins action and reusable workflow references to full commit SHAs, and refuses job and step failure exemptions. Linux portable jobs use checksum-pinned actionlint. | An action uses a version tag, a shell command fails ShellCheck, or a step suppresses a failed gate. |
+| Release separation | Publication from the matching tag requires immutable artifacts from a successful Quality run, a matching Ubuntu rebuild, a source archive matching the tagged checkout, and logged-in Finder acceptance for the commit and artifact digest. The publishing job installs no dependencies. | A tag alone triggers publication, an archive comes from another commit, or Finder evidence omits a terminal app. |
+| Ignored outputs | Git, source discovery and ESLint scope generated directories to the repository root. | A later rule re-includes root `dist` or hides a source file in a nested directory with the same name. |
 | Unicode data | The checked-in Unicode tables are reproduced from the vendored inputs. | A generated range differs from its source data. |
 | Document structure | Markdown has a title and no repeated heading path. | The document's opening section appears a second time. |
 | Document hygiene | Documents contain no literal controls or invisible formatting characters. | A literal zero-width space appears in a paragraph. |
 | Document references and links | Repository paths in backticks and local links resolve. The shared AGENTS.md examples are exempt from the path check. | A document names a deleted source module. |
 | ESLint | JavaScript uses the all-rules preset and native JXA tests use the recommended correctness rules. Inline rule changes fail the gate. | A native test uses an undeclared identifier or tries to disable a lint rule inline. |
-| Coverage and mutation | Unit and repository tests require 100% lines, branches and functions. The mutation gate checks the current run for a score of 100, test kills and no unresolved results. It lists timeouts separately. | A mutant survives, has no coverage, or the runner reports an error. |
-| Fuzzing | The ordinary suite runs generated properties. The larger campaign uses 1,000 draws per property with shrinking and can replay reported seeds and paths. Mutation runs use fixed draws and stop shrinking at the first failure. | A link chain exceeds the documented hop limit and still reaches a destination. |
+| Test discovery and coverage | Each discovered file must run tests. Unit and repository coverage includes every shipped module and requires 100% of lines, branches and functions. | A file has zero tests, a test is skipped, or a shipped module is absent from the coverage report. |
+| Mutation | The gate checks the current run for every handwritten shipped module. It reports Stryker execution hit limits separately from test kills. | A mutant survives, has no coverage, hits a wall-clock timeout or reports a runner error. |
+| Fuzzing | The quality gate runs 1,000 draws per property with shrinking. A seed and path replay must select exactly one property. | A replay selects zero cases, or a link chain exceeds the hop limit and still reaches a destination. |
 
 The portable tests also load the production bundle in a bare Node VM and
 exercise its `run` export with stand-in JXA globals. Their simulated bridge
@@ -63,9 +64,10 @@ alias volume, the entire fixture inventory and presentation corpus,
 AppKit launch and signing checks, and cross-process preferences.
 
 On GitHub Actions, `source-quality` builds and uploads the script, manifests,
-source archive and native test harness on Linux. Builds on `main` use a
-clean lockfile restore without the Actions npm cache. Only after the
-source job succeeds can the hosted Mac download the exact artifact by ID.
+source archive and native test harness on Linux. The source job verifies the
+candidate files against their manifests before upload. Builds on `main` use
+a clean lockfile restore without the Actions npm cache. The hosted Mac
+downloads the exact artifact by ID after the source job succeeds.
 The Mac runs the suite with the pinned Node and macOS tools, then uploads its
 passed report separately. GitHub retains both artifacts for 30 days. The
 same candidate survives a Mac retry and the release workflow uses the
@@ -100,9 +102,9 @@ new commit. Only successful Quality runs on the exact release commit on
 Run interactive modes in a logged-in macOS session. Pass the flags after
 `npm run test:integration:macos --`.
 
-- `--dialogs` shows the start, folder and link questions and the failure alert
-  using Standard Additions. The probe expects an invalid-answer fault when a
-  question times out.
+- `--dialogs` shows the start, folder, link and shared-folder questions and
+  the failure alert using Standard Additions. The gate checks each observed
+  dialog and expects an invalid-answer fault when a question times out.
 - `--terminal` opens each installed supported app, checks the exact working
   directory of a real shell, then stops the fixture shell. It asks apps
   started by the suite to quit and leaves previously running apps open.

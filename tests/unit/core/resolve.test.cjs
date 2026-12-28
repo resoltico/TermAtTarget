@@ -5,7 +5,7 @@ const test = require("node:test");
 const { fault } = require("../../../src/core/outcomes.js");
 const { terminalApp } = require("../../../src/core/vocabulary.js");
 const { physicalPath, resolveTarget, validateDirectory, confirmDirectory, MAX_LINKS } = require("../../../src/core/resolve.js");
-const { fixture } = require("../../helpers.cjs");
+const { fixture, cyclicFixture } = require("../../helpers.cjs");
 
 /*
  * Walking a path the way the filesystem does: component by component, a link
@@ -132,7 +132,7 @@ test("a link met with the budget spent is refused before it is read", () => {
 
 test("a link cycle partway through runs into the budget", () => {
     assert.throws(
-        () => physicalPath("/a", fixture({ "/a": link("/a") })),
+        () => physicalPath("/a", cyclicFixture({ "/a": link("/a") })),
         { kind: "tooManyLinks", params: { path: "/a" } }
     );
 });
@@ -203,13 +203,13 @@ test("a missing target is reported, not guessed at", () => {
 
 test("an alias that returns to itself is a cycle", () => {
     assert.throws(
-        () => resolveTarget("/a", fixture({ "/a": alias("/a") })),
+        () => resolveTarget("/a", cyclicFixture({ "/a": alias("/a") })),
         { kind: "tooManyLinks", params: { path: "/a" } }
     );
 });
 
 test("a symbolic link to itself is a cycle too", () => {
-    assert.throws(() => resolveTarget("/a", fixture({ "/a": link("a") })), { kind: "tooManyLinks", params: { path: "/a" } });
+    assert.throws(() => resolveTarget("/a", cyclicFixture({ "/a": link("a") })), { kind: "tooManyLinks", params: { path: "/a" } });
 });
 
 function aliasChain(length) {

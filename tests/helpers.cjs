@@ -123,6 +123,29 @@ function fixture(entries = {}, overrides = {}, saved = {}) {
     return io;
 }
 
+// A cycle can read a 33rd symbolic link to discover its type before refusing
+// to follow it. Failing the fixture at the next lookup gives a bounded check
+// of the documented traversal limit even when the walker is broken.
+function cyclicFixture(entries) {
+    const io = fixture(entries);
+    let remaining = 33;
+
+    function bounded(lookup, path) {
+        remaining -= 1;
+        if (remaining < 0) {
+            throw new Error("Link traversal queried the fixture after its lookup budget.");
+        }
+
+        return lookup(path);
+    }
+
+    return {
+        ...io,
+        readLink: (path) => bounded(io.readLink, path),
+        resolveAlias: (path) => bounded(io.resolveAlias, path)
+    };
+}
+
 // The host the workflow is given, every port answered by the fixture.
 function hostFor(io) {
     return {
@@ -145,4 +168,4 @@ function calls(io) {
     return io.events.map(([name, question]) => name === "ask" ? `ask:${question.id}` : name);
 }
 
-module.exports = { fixture, hostFor, calls, asked, NOTHING_SAVED, DEFAULTS };
+module.exports = { fixture, cyclicFixture, hostFor, calls, asked, NOTHING_SAVED, DEFAULTS };

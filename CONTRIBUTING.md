@@ -16,10 +16,10 @@ Find the paste-ready script and its SHA-256 manifest in `dist`.
 
 ## Run checks
 
-Run `npm run quality` for portable lint, coverage and mutation tests. Install
-actionlint to include its workflow checks locally. On macOS, use
-`brew install actionlint`. The hosted jobs require the checksum-pinned
-tool. [Quality gates](QA.md#portable-gate)
+Install actionlint and ShellCheck, then run `npm run quality` for portable
+lint, coverage, fuzz and mutation tests. On macOS, install them with
+`brew install actionlint shellcheck`. Hosted jobs install checksum-pinned
+actionlint and use the Linux image's ShellCheck. [Quality gates](QA.md#portable-gate)
 
 Run the native suite on a Mac that can run the pinned Node binary.
 
@@ -33,33 +33,33 @@ interactive paths. [Native scope and setup](QA.md#native-macos-suite)
 - Put isolated tests with supplied inputs in `tests/unit/` and tests of
   repository contents in `tests/repo/`. Mutation testing runs the isolated
   tests against altered source.
-- Investigate survivors in the mutation report and add a test or remove
-  redundant code. Review timeouts and runtime errors separately from the score.
+- Investigate surviving mutations and add a test or remove redundant code.
+  The gate rejects wall-clock timeouts and reports execution hit limits
+  separately from test kills.
 - Record shared ESLint exceptions in `tools/eslint/rules.mjs` and file-specific
   exceptions in `eslint.config.mjs`. Inline rule changes fail the gate.
 - Review native calls when changing how the action accesses the filesystem or
   preferences. [Data boundaries](SECURITY.md)
 
 Run `npm run test:fuzz` for 1,000 draws per property with a fresh seed.
-Scheduled and manually dispatched Quality runs do this too. Fast-check reports
-the seed and replay path for a failure. Replay one property by setting
+The portable quality gate runs this campaign on every invocation. Fast-check
+reports the seed and replay path for a failure. Replay one property by setting
 `TERM_AT_TARGET_FUZZ_SEED` and `TERM_AT_TARGET_FUZZ_PATH` to those values,
 then select that property by name and file. For example:
 
 ```sh
 TERM_AT_TARGET_FUZZ_SEED=123 TERM_AT_TARGET_FUZZ_PATH=0:1 \
-  node --require ./tests/fuzz.cjs --test \
-  --test-name-pattern='a URL whose host is localhost' tests/unit/core/paths-properties.test.cjs
+  npm run test:fuzz -- --name 'a URL whose host is localhost is the same path' \
+  tests/unit/core/paths-properties.test.cjs
 ```
 
 Use the reported seed without a path to repeat a full fuzz campaign with
-the same input sequence.
+the same input sequence. A replay must select exactly one property.
 Use `npm run test:mutation -- --mutate src/core/writing.js` for a focused
-mutation run. The full gate checks the current run's outcomes directly.
-Stryker's score includes timeouts. The gate reports those separately from
-test kills. Repository tests exhaustively compare the joining and virama
-tables against their vendored Unicode data. Mutation testing uses focused
-Unicode lookup tests.
+mutation run. The full gate checks the current run for a result from every
+handwritten shipped module and rejects unresolved results. Repository tests
+exhaustively compare the joining and virama tables against their vendored
+Unicode data. Mutation testing uses focused Unicode lookup tests.
 
 ## Source layout
 

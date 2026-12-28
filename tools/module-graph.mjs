@@ -1,4 +1,6 @@
 import path from "node:path";
+import { parse } from "acorn";
+import { isIdentifierValue, syntaxEntries } from "./javascript.mjs";
 
 /*
  * What each source module requires, and whether those requires make a sound
@@ -8,9 +10,6 @@ import path from "node:path";
  * rules are checked here, against the modules found under src/, before
  * anything is built.
  */
-
-const REQUIRE_CALL = /\brequire\s*\(/gu;
-const LITERAL_REQUIRE = /\brequire\s*\(\s*(?<quote>["'])(?<specifier>[^"']+)\k<quote>\s*\)/gu;
 
 function isCore(id) {
     return id.startsWith("src/core/");
@@ -34,15 +33,32 @@ function local(specifier, id, modules) {
     return target;
 }
 
-// Each specifier a module requires, and the module it names.
-export function dependencies(source, id, modules) {
-    const literal = [...source.matchAll(LITERAL_REQUIRE)];
-
-    if ([...source.matchAll(REQUIRE_CALL)].length !== literal.length) {
+function moduleSpecifier(entry, id) {
+    const { node, parent, key } = entry;
+    if (node.type === "ImportExpression") {
         throw new Error(`Only literal local module imports are allowed: ${id}`);
     }
 
-    return Object.fromEntries(literal.map(({ groups: { specifier } }) => [specifier, local(specifier, id, modules)]));
+    if (node.name !== "require" || !isIdentifierValue(entry)) {
+        return null;
+    }
+
+    const specifier = parent?.arguments?.[0];
+    if (parent?.type !== "CallExpression" || key !== "callee" || parent.arguments.length !== 1 ||
+        specifier.type !== "Literal" || typeof specifier.value !== "string") {
+        throw new Error(`Only literal local module imports are allowed: ${id}`);
+    }
+
+    return specifier.value;
+}
+
+// Each specifier a module requires, and the module it names.
+export function dependencies(source, id, modules) {
+    const syntax = parse(source, { ecmaVersion: "latest", sourceType: "commonjs" });
+    const imports = [...syntaxEntries(syntax)].map((entry) => moduleSpecifier(entry, id))
+        .filter((specifier) => specifier !== null);
+
+    return Object.fromEntries(imports.map((specifier) => [specifier, local(specifier, id, modules)]));
 }
 
 export function verifyGraph(graph) {

@@ -80,10 +80,11 @@ jobs:
           artifact-ids: ${{ needs.candidate.outputs.source-id }}
           github-token: ${{ github.token }}
           path: qualified
-      - name: Compare with the candidate compiled on macOS
+      - name: Compare the built script and archived source with the qualified candidate
         run: |
           cmp dist/Term-At-Target.jxa qualified/dist/Term-At-Target.jxa
           cmp dist/SHA256SUMS qualified/dist/SHA256SUMS
+          node tools/verify-source-candidate.mjs qualified "$GITHUB_SHA"
 
   publish:
     needs: [candidate, reproduce]

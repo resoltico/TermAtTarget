@@ -56,8 +56,6 @@ function checkNoInstalls(job) {
 
 function checkRequired(job) {
     assert.equal(job.if, undefined, "the evidence job must wait for dependency success");
-    assert.equal(job["continue-on-error"], undefined, "the evidence job must fail closed");
-    assert.ok(job.steps.every((step) => step["continue-on-error"] === undefined), "failed evidence steps must fail the job");
 }
 
 function checkQualityMac(quality) {
@@ -84,8 +82,9 @@ function checkQualityCandidate(quality) {
     assert.deepEqual(upload.with.path.trim().split("\n").sort(), ["INSTALL.txt", "LICENSE", "artifacts/", "dist/"]);
     const identity = source.steps.find((step) => step.run?.includes("TERM_AT_TARGET_RELEASE_TAG"));
     assert.equal(identity.if, "github.ref == 'refs/heads/main'");
-    checkOrder(source, ["npm ci --ignore-scripts", "bash tools/install-actionlint.sh", "npm run quality", "npm run package"]);
-    assert.ok(source.steps.indexOf(upload) > source.steps.findIndex((step) => step.run?.includes("npm run package")));
+    checkOrder(source, ["npm ci --ignore-scripts", "bash tools/install-actionlint.sh", "npm run quality", "npm run package",
+        "node tools/verify-source-candidate.mjs"]);
+    assert.ok(source.steps.indexOf(upload) > source.steps.findIndex((step) => step.run?.includes("node tools/verify-source-candidate.mjs")));
 }
 
 function checkQualityScheduling(quality) {
@@ -96,6 +95,7 @@ function checkQualityScheduling(quality) {
 function checkQualitySetup(source) {
     const [{ with: options }] = actions(source, "setup-node");
 
+    checkRequired(source);
     assert.deepEqual([options.cache, options["package-manager-cache"]], [undefined, PR_CACHE],
         "the main release candidate must avoid the Actions package cache");
     checkCleanSetup(source);
@@ -146,7 +146,7 @@ test("reject a Mac job that bypasses Linux preparation", async () => {
     assert.throws(() => checkQualityMac(quality), /must wait for the prepared source candidate/u);
 });
 
-test("reject Mac jobs that use a mutable name or tolerate a failure", async () => {
+test("reject a Mac job that selects its candidate by a mutable name", async () => {
     const quality = await workflow("quality");
     const mac = quality.jobs["macos-integration"];
     const [download] = actions(mac, "download-artifact");
@@ -154,9 +154,6 @@ test("reject Mac jobs that use a mutable name or tolerate a failure", async () =
     delete download.with["artifact-ids"];
     download.with.name = `source-candidate-attempt-${ATTEMPT}`;
     assert.throws(() => checkQualityMac(quality), /immutable artifact ID/u);
-    download.with["artifact-ids"] = QUALITY_SOURCES;
-    mac["continue-on-error"] = true;
-    assert.throws(() => checkQualityMac(quality), /must fail closed/u);
 });
 
 function checkReleaseCandidate(release) {
@@ -183,7 +180,8 @@ function checkReproduction(release) {
     checkCleanSetup(reproduce);
     checkNoCache(reproduce);
     checkBootstrap(reproduce);
-    checkOrder(reproduce, ["npm ci --ignore-scripts", "npm run build", "cmp dist/Term-At-Target.jxa", "cmp dist/SHA256SUMS"]);
+    checkOrder(reproduce, ["npm ci --ignore-scripts", "npm run build", "cmp dist/Term-At-Target.jxa", "cmp dist/SHA256SUMS",
+        'node tools/verify-source-candidate.mjs qualified "$GITHUB_SHA"']);
 }
 
 function checkPublicationInputs(publish) {
@@ -264,15 +262,12 @@ test("there is no second copy of the release notes", async () => {
     await assert.rejects(access(path.join(ROOT, ".github/release-notes")));
 });
 
-test("scheduled and manual Quality audit the entire lockfile and retain reports and run the larger fuzz suite", async () => {
+test("scheduled and manual Quality audit the entire lockfile and retain reports", async () => {
     const { jobs: { "source-quality": source } } = await workflow("quality");
     const audit = source.steps.find((step) => step.run?.includes("npm audit --audit --json"));
-    const fuzz = source.steps.find((step) => step.run === "npm run test:fuzz");
 
-    for (const { if: condition } of [audit, fuzz]) {
-        assert.match(condition, /github\.event_name == 'schedule'/u);
-        assert.match(condition, /github\.event_name == 'workflow_dispatch'/u);
-    }
+    assert.match(audit.if, /github\.event_name == 'schedule'/u);
+    assert.match(audit.if, /github\.event_name == 'workflow_dispatch'/u);
     assert.match(audit.run, /> reports\/npm-audit\.json/u);
     assert.ok(actions(source, "upload-artifact").some(({ with: options }) => options.path.includes("reports/")));
 });

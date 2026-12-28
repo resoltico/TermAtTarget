@@ -36,9 +36,6 @@ jobs:
         run: npm ci --ignore-scripts
       - run: bash tools/install-actionlint.sh
       - run: npm run quality
-      - name: Run a larger fuzz campaign
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: npm run test:fuzz
       - name: Set the release identity for main
         if: github.ref == 'refs/heads/main'
         run: |
@@ -49,6 +46,7 @@ jobs:
           npm run build
           node tools/prepare-native.mjs dist/native-test.jxa
           npm run package
+      - run: node tools/verify-source-candidate.mjs
       - name: Upload source candidate
         id: candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

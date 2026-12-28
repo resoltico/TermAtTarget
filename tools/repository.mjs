@@ -13,9 +13,10 @@ import path from "node:path";
 export const root = fileURLToPath(new URL("../", import.meta.url));
 
 export const generatedDirectories = Object.freeze(["node_modules", "reports", "artifacts", "dist", ".stryker-tmp"]);
-export const excluded = new Set([".git", ...generatedDirectories, ".DS_Store"]);
+const rootExclusions = new Set([".git", ...generatedDirectories]);
 
 export const artifactName = "Term-At-Target.jxa";
+export const sourceArchivePrefix = (version) => `term-at-target-${version}`;
 
 const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
@@ -38,10 +39,14 @@ function isDirectory(entry, name) {
     return entry.isDirectory();
 }
 
+function ignoredEntry(name, relative) {
+    return name === ".DS_Store" || (relative === "" && rootExclusions.has(name));
+}
+
 export async function filesBelow(relative = "", base = root) {
     const entries = await readdir(path.join(base, relative), { withFileTypes: true });
     const found = await Promise.all(entries
-        .filter((entry) => !excluded.has(entry.name))
+        .filter((entry) => !ignoredEntry(entry.name, relative))
         .map((entry) => {
             const name = relative ? `${relative}/${entry.name}` : entry.name;
 

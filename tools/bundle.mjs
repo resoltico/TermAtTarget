@@ -47,7 +47,12 @@ export function digestOf(text) {
 
 // The graph rules hold for every module under src/ before anything is built.
 async function checkGraph(base) {
-    const modules = (await filesBelow("src", base)).filter((name) => name.endsWith(".js"));
+    const modules = await filesBelow("src", base);
+    const unsupported = modules.filter((name) => !/^src\/(?:core|runtime)\/.+\.js$/u.test(name));
+    if (unsupported.length > 0) {
+        throw new Error(`Expected CommonJS .js modules in src/core or src/runtime: ${unsupported.join(", ")}`);
+    }
+
     const sources = await Promise.all(modules.map((id) => read(id, base)));
 
     verifyGraph(Object.fromEntries(modules.map((id, index) => [id, dependencies(sources[index], id, modules)])));
@@ -58,7 +63,14 @@ async function checkGraph(base) {
 // Every module under src/ is in the bundle, or a module nothing reaches would
 // pass every check and never ship.
 export function assertBundled(modules, inputs) {
-    const omitted = modules.filter((id) => !inputs.includes(id));
+    const graph = new Set(modules);
+    const bundled = new Set(inputs);
+    const unexpected = inputs.filter((id) => !graph.has(id));
+    if (unexpected.length > 0) {
+        throw new Error(`Production bundle contains inputs outside the source graph: ${unexpected.join(", ")}`);
+    }
+
+    const omitted = modules.filter((id) => !bundled.has(id));
 
     if (omitted.length > 0) {
         throw new Error(`Source modules the bundle does not reach: ${omitted.join(", ")}`);

@@ -64,7 +64,7 @@ export async function prepareFixtures(temp) {
         await mkdir(path.join(temp, name), { recursive: true });
     }
 
-    for (const name of ["file.txt", "doomed.txt", "alias-cycle-a", "alias-cycle-b", "folder/child.txt", "folder/second.txt", "physical%20/child.txt", "locked/child.txt", `${HOSTILE}/item.txt`]) {
+    for (const name of ["file.txt", "second.txt", "doomed.txt", "alias-cycle-a", "alias-cycle-b", "folder/child.txt", "folder/second.txt", "physical%20/child.txt", "locked/child.txt", `${HOSTILE}/item.txt`]) {
         await writeFile(path.join(temp, name), "fixture\n");
     }
 

@@ -41,11 +41,11 @@ test("every executable named in a file is reported, not just the first", async (
     const { executablePathsIn } = await loadRules();
 
     assert.deepEqual(
-        executablePathsIn('["/usr/bin/stat", "/bin/mv", "/usr/bin/stat"]'),
+        executablePathsIn('["/usr/bin/stat", \'/bin/mv\', `/usr/bin/stat`]'),
         ["/bin/mv", "/usr/bin/stat"],
         "deduplicated, and in a fixed order rather than the order found"
     );
-    assert.deepEqual(executablePathsIn("no paths here"), []);
+    assert.deepEqual(executablePathsIn('// A comment naming "/usr/bin/stat"'), []);
     // A path that is not an executable location is not one of these.
     assert.deepEqual(executablePathsIn('"/Users/someone/photo.png"'), []);
 });

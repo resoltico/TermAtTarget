@@ -65,9 +65,21 @@ function checkWhitespace(relativePath, content) {
     }
 }
 
+function checkCoverageDirectives(relativePath, content) {
+    if (relativePath.startsWith("tests/")) {
+        return;
+    }
+
+    // Node matches these markers on raw source lines, even in a string.
+    if (/\/\* node:coverage (?:enable|disable|ignore next(?: \d+)?) \*\//u.test(content)) {
+        throw new Error(`${relativePath}: Node coverage directives are forbidden in covered code`);
+    }
+}
+
 export function checkContent(relativePath, content) {
     checkWhitespace(relativePath, content);
     checkControlCharacters(relativePath, content);
+    checkCoverageDirectives(relativePath, content);
     checkExecutables(relativePath, content);
     checkBoundaries(relativePath, content);
 }

@@ -1,7 +1,6 @@
-node_modules/
-reports/
-artifacts/
+/node_modules/
+/reports/
+/artifacts/
 .DS_Store
-*.scpt
-.stryker-tmp/
-dist/
+/.stryker-tmp/
+/dist/
