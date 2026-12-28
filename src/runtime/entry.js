@@ -4,7 +4,7 @@ const { failureReport } = require("../core/failure-report.js");
 const { execute } = require("../core/workflow.js");
 const { createMacHost } = require("./host.js");
 
-const QUIET_OUTCOMES = new Set(["opened", "cancelled", "settingsClosed"]);
+const QUIET_OUTCOMES = new Set(["handedOff", "cancelled", "settingsClosed"]);
 
 function finish(outcome) {
     if (outcome.kind === "refused") {
@@ -31,8 +31,8 @@ function shortcutError(locale, error) {
  * nothing more to say about it. If the alert cannot be shown, the failure is
  * rendered as text for Shortcuts to show instead.
  */
-function run(input) {
-    const host = createMacHost();
+function run(input, build) {
+    const host = createMacHost(build);
 
     try {
         finish(execute(host.readSelection(input), host.workflow));

@@ -52,12 +52,12 @@ test("a run hands the workflow its input and a new host", () => {
         createMacHost: () => madeHost,
         execute(...args) {
             received.push(args);
-            return { kind: "opened" };
+            return { kind: "handedOff" };
         }
     }, (entry) => entry.run([[{ path: "/input" }], { source: "", ignoresInput: false }]));
 
     assert.deepEqual(answer, []);
-    assert.deepEqual(received, [["/input", workflow]]);
+    assert.deepEqual(received, [[["/input"], workflow]]);
     assert.equal(received[0][1], workflow);
 });
 
@@ -76,8 +76,8 @@ test("a refused or failed run is told in the host's alert, and then ends quietly
     }
 });
 
-test("opened, cancelled and settingsClosed finish without an alert or Shortcuts output", () => {
-    for (const outcome of [{ kind: "opened", terminal: "terminal", path: "/work" }, { kind: "cancelled" }, { kind: "settingsClosed" }]) {
+test("handedOff, cancelled and settingsClosed finish without an alert or Shortcuts output", () => {
+    for (const outcome of [{ kind: "handedOff", terminal: "terminal", path: "/work" }, { kind: "cancelled" }, { kind: "settingsClosed" }]) {
         const answer = withStandIns({
             createMacHost: () => ({ report: () => assert.fail(`unexpected alert for ${outcome.kind}`) }),
             execute: () => outcome

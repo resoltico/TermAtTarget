@@ -3,9 +3,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { spawnSync } = require("node:child_process");
-const { access, mkdtemp, readFile, writeFile, rm } = require("node:fs/promises");
-const { tmpdir } = require("node:os");
+const { access, chmod, lstat, mkdir, mkdtemp, readFile, writeFile, rm, symlink } = require("node:fs/promises");
+const { tmpdir, userInfo } = require("node:os");
 const path = require("node:path");
+const { runInNewContext } = require("node:vm");
 
 const moduleName = "../../tests/integration/shortcuts/request.mjs";
 const load = () => import(moduleName);
@@ -21,6 +22,48 @@ async function inStage(run) {
         await rm(directory, { recursive: true, force: true });
     }
 }
+
+test("the QA stage uses a private owned root and retains an existing stage", () => inStage(async (directory) => {
+    const { createPrivateStage } = await load();
+    const root = path.join(directory, "root");
+    const stage = path.join(root, "active");
+
+    await createPrivateStage(stage);
+    assert.match((await lstat(root)).mode.toString(8), /700$/u);
+    assert.match((await lstat(stage)).mode.toString(8), /700$/u);
+    await assert.rejects(() => createPrivateStage(stage), { code: "EEXIST" });
+    await assert.rejects(() => createPrivateStage(stage, -1), /must be a private directory/u);
+    await chmod(root, 0o755);
+    await assert.rejects(() => createPrivateStage(stage), /must be a private directory/u);
+}));
+
+test("the QA stage refuses a symbolic link as its root", () => inStage(async (directory) => {
+    const { createPrivateStage } = await load();
+    const target = path.join(directory, "target");
+    const linked = path.join(directory, "linked");
+
+    await mkdir(target, { mode: 0o700 });
+    await symlink(target, linked);
+    await assert.rejects(() => createPrivateStage(path.join(linked, "active")), /must be a private directory/u);
+    await assert.rejects(() => access(path.join(target, "active")), { code: "ENOENT" });
+}));
+
+test("the pasted loader looks in the same home-relative stage as the controller", async () => {
+    const { HARNESS_DIRECTORY } = await import("../../tests/integration/shortcuts/names.mjs");
+    const source = await readFile(require.resolve("../../tests/integration/shortcuts/loader.jxa"), "utf8");
+    const { homedir } = userInfo();
+    const dollars = Object.assign(() => ({}), {
+        NSHomeDirectory: () => homedir,
+        NSString: { stringWithContentsOfFileEncodingError(file) {
+            assert.equal(file, path.join(HARNESS_DIRECTORY, "request"));
+            return null;
+        } }
+    });
+    const globals = { ObjC: { import: () => undefined, unwrap: (value) => value } };
+    Reflect.set(globals, "$", dollars);
+
+    assert.throws(() => runInNewContext(`${source}\nrun([], {});`, globals), /no active request/u);
+});
 
 test("a verified request clears the stale observation and releases the lease", () => inStage(async (directory) => {
     const { invokeRequest, requireIdle } = await load();
@@ -111,18 +154,41 @@ test("a successful exit lets the in-flight alert check return evidence", async (
     assert.deepEqual(await result, { status: 0, alert: "expected message" });
 });
 
-async function multipleSelectionAlerts(artifact) {
-    const { runInNewContext } = require("node:vm");
+function signedTerminal(globals) {
+    const app = { isNil: () => false, path: { data: "/Applications/Terminal.app" } };
+    app.URLByResolvingSymlinksInPath = app;
+    globals.$.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier = () => app;
+    globals.$.SecRequirementCreateWithString = () => 0;
+    globals.$.SecStaticCodeCreateWithPath = () => 0;
+    globals.$.SecStaticCodeCheckValidity = () => 0;
+    globals.$.CFRelease = () => undefined;
+}
+
+function simulatedShortcuts(alerts) {
     const { jxaWorld } = require("../unit/runtime/fake-jxa.cjs");
+    const { fakeFoundation } = require("../unit/runtime/fake-foundation.cjs");
     const { globals } = jxaWorld();
-    const alerts = [];
+    const { bridge } = fakeFoundation();
+
+    Object.assign(globals.$, bridge.ns);
+    globals.ObjC.unwrap = bridge.objc.unwrap;
+    signedTerminal(globals);
     globals.Application.currentApplication = () => ({
-        displayAlert: (heading, { message }) => alerts.push([heading, message])
+        displayAlert(heading, { message, defaultButton }) {
+            alerts.push([heading, message, defaultButton]);
+            return { buttonReturned: defaultButton };
+        }
     });
+    return globals;
+}
+
+async function multipleSelectionAlerts(artifact) {
+    const alerts = [];
+    const globals = simulatedShortcuts(alerts);
     const source = await readFile(artifact, "utf8");
     const { run } = runInNewContext(`${source}\n({ run });`, globals);
 
-    run(["/first", "/second"]);
+    run(["/file", "/folder"]);
     return alerts;
 }
 
@@ -134,8 +200,8 @@ test("the staged Shortcuts artifact shows the request-specific multiple-selectio
 
     await writeFile(artifact, production);
     await withRefusalTitle(artifact, "request-id", async (expected) => {
-        assert.deepEqual(await multipleSelectionAlerts(artifact), [[expected.title, expected.message]]);
-        assert.equal(expected.title, "Select one item at a time (QA request-id)");
+        assert.deepEqual(await multipleSelectionAlerts(artifact), [[expected.title, expected.message, expected.button]]);
+        assert.equal(expected.title, "Select files in one folder (QA request-id)");
     });
     assert.equal(await readFile(artifact, "utf8"), production);
 }));

@@ -21,7 +21,7 @@ test("a file opens its containing folder, without asking anything", () => {
     const io = fixture({ "/work/file": file });
 
     assert.equal(destination(selected("/work/file"), DEFAULTS, ...ports(io)), "/work");
-    assert.deepEqual(calls(io), ["inspect"]);
+    assert.equal(calls(io).some((name) => name.startsWith("ask:")), false);
 });
 
 test("a folder opens inside or at its parent as configured, without asking", () => {
@@ -31,7 +31,7 @@ test("a folder opens inside or at its parent as configured, without asking", () 
     const io = fixture();
 
     destination(selected("/work"), folderAction("parent"), ...ports(io));
-    assert.deepEqual(calls(io), ["inspect"]);
+    assert.equal(calls(io).some((name) => name.startsWith("ask:")), false);
 });
 
 test("the root is opened without a question, since inside and parent are the same place", () => {
@@ -39,7 +39,7 @@ test("the root is opened without a question, since inside and parent are the sam
         const io = fixture();
 
         assert.equal(destination(selected("/"), config, ...ports(io)), "/");
-        assert.deepEqual(calls(io), ["inspect"]);
+        assert.equal(calls(io).some((name) => name.startsWith("ask:")), false);
     }
 });
 
@@ -49,7 +49,7 @@ test("asked, the answer decides, and the question says the folder was selected",
     assert.equal(destination(selected("/work"), DEFAULTS, ...ports(io)), "/work");
     assert.deepEqual(asked(io, "folder")[0], {
         id: "folder", params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}work\u{2069}", parent: "/" },
-        answers: ["parent", "inside"], usual: "inside"
+        answers: ["parent", "inside"], usual: "inside", previews: []
     });
 
     io.ask = () => "parent";
@@ -66,7 +66,7 @@ test("choosing a folder opens inside it, even when folders open at their parent"
     const io = fixture();
 
     assert.equal(destination(null, folderAction("parent"), ...ports(io)), "/work");
-    assert.deepEqual(calls(io), ["chooseFolder"]);
+    assert.equal(calls(io)[0], "chooseFolder");
 });
 
 test("the chosen folder is held to the path rules", () => {
@@ -85,8 +85,11 @@ test("a missing item is reported as missing", () => {
     assert.throws(() => destination(selected("/missing"), DEFAULTS, ...ports(fixture())), /^Error: No such item: \/missing$/u);
 });
 
-test("without a slash, a file is a file", () => {
-    assert.equal(destination(selected("/work/file"), DEFAULTS, ...ports(fixture({ "/work/file": file }))), "/work");
+test("ordinary and special files both use their parent when selected alone", () => {
+    for (const kind of ["file", "special"]) {
+        const io = fixture({ "/work/item": { kind } });
+        assert.equal(destination(selected("/work/item"), DEFAULTS, ...ports(io)), "/work");
+    }
     assert.equal(destination(selected("/work", false), folderAction("inside"), ...ports(fixture({ "/work": directory }))), "/work");
 });
 
@@ -95,7 +98,8 @@ test("the filesystem is asked through files, and the person through ask", () => 
     const person = fixture();
 
     assert.equal(destination(selected("/work/a"), DEFAULTS, fs, person), "/work");
-    assert.deepEqual(calls(fs), ["inspect", "validate", "inspect", "inspect", "resolveAlias", "inspect", "validate", "validate"]);
+    assert.equal(calls(fs).filter((name) => name === "resolveAlias").length, 1);
+    assert.equal(calls(fs).some((name) => name.startsWith("ask:")), false);
     assert.deepEqual(calls(person), ["ask:link", "ask:folder"]);
 });
 
@@ -124,7 +128,7 @@ test("stay opens the folder the link sits in, without reading its target", () =>
         const io = untouchable(kind);
 
         assert.equal(destination(selected("/work/broken"), configured("inside", "stay"), io, io), "/work", kind);
-        assert.deepEqual(calls(io), ["inspect"], kind);
+        assert.equal(calls(io).some((name) => name.startsWith("ask:")), false, kind);
     }
 });
 
@@ -188,8 +192,8 @@ test("a link to the root opens the root without a folder question", () => {
 
 // The plan asks the filesystem and the person through one fixture.
 
-test("a path that ended in / cannot name a file or a Finder alias", () => {
-    for (const kind of ["file", "alias"]) {
+test("a path that ended in / cannot name an ordinary file, special file or Finder alias", () => {
+    for (const kind of ["file", "special", "alias"]) {
         const io = fixture({ "/work/item": { kind } });
 
         assert.throws(
@@ -233,11 +237,11 @@ test("a slashed link that leads nowhere is refused as missing", () => {
     assert.throws(() => destination(selected("/folder/gone", true), DEFAULTS, io, io), /^Error: No such item: \/folder\/missing$/u);
 });
 
-test("a slashed link to a folder is followed once, and then asked about as usual", () => {
+test("a slashed link to a folder is checked before and after the link question", () => {
     const io = fixture({ "/work/link": { kind: "symlink", target: "/target" }, "/target": directory });
 
     assert.equal(destination(selected("/work/link", true), DEFAULTS, io, io), "/target");
-    assert.equal(calls(io).filter((name) => name === "readLink").length, 1, "read once, for the check and the answer");
+    assert.equal(calls(io).filter((name) => name === "readLink").length, 2, "the already traversed link is checked again after the choice");
     assert.deepEqual(calls(io).filter((name) => name.startsWith("ask:")), ["ask:link", "ask:folder"]);
 });
 

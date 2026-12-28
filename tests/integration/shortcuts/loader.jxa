@@ -7,7 +7,7 @@
 function run(input, parameters) {
     "use strict";
     ObjC.import("Foundation");
-    var directory = "/private/tmp/term-at-target-harness/active";
+    var directory = ObjC.unwrap($.NSHomeDirectory()) + "/Library/Caches/TermAtTarget-QA/active";
     function read(name) {
         return ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(
             directory + "/" + name, $.NSUTF8StringEncoding, $()));

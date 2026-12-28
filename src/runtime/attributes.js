@@ -68,13 +68,30 @@ function inspect(bridge, path) {
         return { kind: "directory" };
     }
 
-    if (type === objc.unwrap(ns.NSFileTypeRegular) && resourceBoolean(bridge, path, ns.NSURLIsAliasFileKey)) {
-        return { kind: "alias" };
+    if (type === objc.unwrap(ns.NSFileTypeRegular)) {
+        return { kind: resourceBoolean(bridge, path, ns.NSURLIsAliasFileKey) ? "alias" : "file" };
     }
 
     // Sockets, pipes and devices also have a containing folder. Nothing here
     // opens or reads the selected item, so they need no special access.
-    return { kind: "file" };
+    return { kind: "special" };
+}
+
+function directoryFacts(bridge, path) {
+    const { ns, objc } = bridge;
+    const dict = attributes(bridge, path);
+
+    if (fileType(bridge, dict, path) !== objc.unwrap(ns.NSFileTypeDirectory)) {
+        return { kind: "other" };
+    }
+
+    const device = dict.objectForKey(ns.NSFileSystemNumber);
+    const node = dict.objectForKey(ns.NSFileSystemFileNumber);
+
+    // APFS file numbers can exceed the exact integer range of a JS number.
+    const identity = isNil(device) || isNil(node) ? null
+        : `${objc.unwrap(device.stringValue)}:${objc.unwrap(node.stringValue)}`;
+    return { kind: "directory", identity };
 }
 
 // Package metadata is optional to the core and does not affect destinations.
@@ -82,4 +99,4 @@ function isPackage(bridge, path) {
     return resourceBoolean(bridge, path, bridge.ns.NSURLIsPackageKey);
 }
 
-module.exports = { attributes, fileType, resourceBoolean, inspect, isPackage };
+module.exports = { attributes, fileType, resourceBoolean, inspect, directoryFacts, isPackage };

@@ -27,14 +27,14 @@ const NAME = fc.array(fc.oneof(fc.string({ unit: "grapheme", maxLength: 3 }), RI
 // Never kept, in any context: these only ever hide or move text.
 const ALWAYS_SHOWN = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|\u034F|[\u00AD\u115F\u1160\u3164\uFEFF\u200B\u2060-\u2064]/u;
 
-test("nothing that only hides or moves text is ever shown unescaped", () => {
-    fc.assert(fc.property(NAME, (name) => {
+test("nothing that only hides or moves text is ever shown unescaped", async () => {
+    await fc.assert(fc.property(NAME, (name) => {
         assert.equal(ALWAYS_SHOWN.test(content(name)), false, JSON.stringify(name));
     }));
 });
 
-test("a name is shown plainly only when it holds nothing to show", () => {
-    fc.assert(fc.property(NAME, (name) => {
+test("a name is shown plainly only when it holds nothing to show", async () => {
+    await fc.assert(fc.property(NAME, (name) => {
         const shown = content(name);
 
         if (shown === name) {
@@ -45,17 +45,17 @@ test("a name is shown plainly only when it holds nothing to show", () => {
     }));
 });
 
-test("two different names are never shown as the same text", () => {
-    fc.assert(fc.property(NAME, NAME, (first, second) => {
+test("two different names are never shown as the same text", async () => {
+    await fc.assert(fc.property(NAME, NAME, (first, second) => {
         fc.pre(first !== second);
         assert.notEqual(presentName(first), presentName(second));
     }));
 });
 
-test("a control character and text spelling its escape are distinguishable", () => {
+test("a control character and text spelling its escape are distinguishable", async () => {
     const controls = fc.oneof(fc.integer({ min: 0, max: 31 }), fc.integer({ min: 127, max: 159 }));
 
-    fc.assert(fc.property(NAME, controls, NAME, (prefix, point, suffix) => {
+    await fc.assert(fc.property(NAME, controls, NAME, (prefix, point, suffix) => {
         const name = `${prefix}${cp(point)}${suffix}`;
         const spelling = `${prefix}\\u{${point.toString(16).toUpperCase().padStart(4, "0")}}${suffix}`;
 
@@ -70,10 +70,10 @@ const EMOJI = fc.constantFrom(
     cp(0x2764, 0xFE0F, 0x200D, 0x1F525), cp(0x1F3F3, 0xFE0F, 0x200D, 0x1F308)
 );
 
-test("recommended emoji among ordinary words stay exactly as they are", () => {
+test("recommended emoji among ordinary words stay exactly as they are", async () => {
     const WORDS = fc.string({ maxLength: 5 }).filter((text) => !/["\s\\]/u.test(text) && !/\p{Cc}/u.test(text));
 
-    fc.assert(fc.property(WORDS, fc.array(EMOJI, { minLength: 1, maxLength: 3 }), WORDS, (before, emoji, after) => {
+    await fc.assert(fc.property(WORDS, fc.array(EMOJI, { minLength: 1, maxLength: 3 }), WORDS, (before, emoji, after) => {
         const name = `${before}${emoji.join("")}${after}`;
 
         assert.equal(content(name), name, JSON.stringify(name));

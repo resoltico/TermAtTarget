@@ -32,7 +32,7 @@ test("a folder question selects inside when the parent is unreadable", () => {
 
 test("a folder with no usable answer is refused before asking", () => {
     const path = "/work/$parent/child";
-    const io = fixture({ [path]: directory });
+    const io = fixture({ "/work/$parent": directory, [path]: directory });
 
     assert.throws(() => destination(selected(path), { ...DEFAULTS, terminal: "kitty" }, ...ports(io)),
         { kind: "terminalReadsVariables", params: { terminal: "kitty", path } });
@@ -82,4 +82,19 @@ test("following a link to a broken alias names that alias and offers a rerun", (
 
     assert.throws(() => destination(selected(link), DEFAULTS, ...ports(io)),
         { kind: "aliasTargetMissing", params: { path: alias, native, remedy: "rerunStay" } });
+});
+
+test("an unexpected error finding one destination prevents offering the other", () => {
+    const error = new Error("Folder inspection failed unexpectedly.");
+    const io = fixture({}, {
+        directoryFacts(path) {
+            if (path === "/work") {
+                throw error;
+            }
+            return { kind: "directory", identity: "root" };
+        }
+    });
+
+    assert.throws(() => destination(selected("/work"), DEFAULTS, ...ports(io)), (caught) => caught === error);
+    assert.equal(calls(io).includes("ask:folder"), false);
 });

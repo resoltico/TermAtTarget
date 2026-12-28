@@ -1,31 +1,43 @@
-/* The modes appended to the test bundle before native-body.jxa: the
- * supervisor against real processes,
- * each question shown by the real Standard Additions, the saved settings in a
- * domain of the suite's own, and the name presentation.
- */
-function superviseMode(bridge, base) {
+/* Modes concatenated into the native JXA test script. */
+function launchEvidence(bridge, host, base) {
     "use strict";
-    const supervise = __TermAtTarget.supervise;
-    const ran = function (script) {
-        // Match the production deadline's monotonic time basis.
-        const started = bridge.now();
-        const result = supervise(bridge, { executable: "/bin/sh", arguments: ["-c", script], operation: "launch", subject: "/bin/sh" });
-        result.seconds = bridge.now() - started;
-        return result;
-    };
-    let unstartable = null;
-    try {
-        supervise(bridge, { executable: base + "/file.txt", arguments: [], operation: "launch", subject: base + "/file.txt" });
-    } catch (error) { unstartable = error.kind; }
-    return {
-        quiet: ran("exit 0"),
-        failing: ran("printf oops >&2; exit 3"),
-        signalled: ran("kill -SEGV $$"),
-        lingering: ran("(sleep 20 >&2 &); exit 1"),
-        flood: ran("exec /usr/bin/yes >&2"),
-        stubborn: ran("trap '' TERM; while :; do sleep 1; done"),
-        unstartable: unstartable
-    };
+    const workspace = $.NSWorkspace.sharedWorkspace;
+    const terminal = workspace.URLForApplicationWithBundleIdentifier("com.apple.Terminal");
+    const wrongIdentityRejected = !__TermAtTarget.signedApplication(bridge, terminal,
+        'anchor apple and identifier "com.apple.TextEdit"');
+    // The verified delivery API must reach its error callback on the native
+    // bridge. Asking for an absent app cannot launch a terminal.
+    const absent = $.NSURL.fileURLWithPathIsDirectory(base + "/missing.app", true);
+    const reply = __TermAtTarget.openDirectory(bridge, absent, base);
+    const failure = reply.kind === "reply" && reply.error && !reply.error.isNil() ? {
+        domain: ObjC.unwrap(reply.error.domain), code: Number(reply.error.code)
+    } : null;
+    return { terminalIdentity: host.terminals.status("terminal").kind, wrongIdentityRejected, absentApplication: failure };
+}
+
+/* Test only the expected application and process. Never quit a pre-existing
+ * instance, and verify the PID against the app's current running instances. */
+function runningTerminals(id, stopPid) {
+    "use strict";
+    const { bundle } = __TermAtTarget.TERMINAL_APPS[id];
+    const installed = $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(bundle);
+    const instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundle);
+    const found = [];
+    for (let index = 0; index < Number(instances.count); index += 1) {
+        const app = instances.objectAtIndex(index);
+        const url = app.bundleURL;
+        if (app.terminated || installed.isNil() || url.isNil() ||
+            !installed.URLByResolvingSymlinksInPath.isEqual(url.URLByResolvingSymlinksInPath)) {
+            continue;
+        }
+        const pid = Number(app.processIdentifier);
+        if (pid === stopPid) {
+            return app.terminate;
+        }
+        const version = $.NSBundle.bundleWithURL(url).objectForInfoDictionaryKey("CFBundleShortVersionString");
+        found.push({ pid, version: version.isNil() ? null : ObjC.unwrap(version) });
+    }
+    return found;
 }
 
 /* Run the real workflow, counting calls to the launch port. */
@@ -35,14 +47,14 @@ function terminalMode(host, path, id) {
     const ports = Object.assign({}, host, {
         preferences: { load: function () { return { terminal: id, folder: "inside", link: "follow" }; } },
         terminals: {
-            isInstalled: host.terminals.isInstalled,
+            status: host.terminals.status,
             launch: function (request) {
                 launches += 1;
                 return host.terminals.launch(request);
             }
         }
     });
-    const result = __TermAtTarget.execute(path, ports);
+    const result = __TermAtTarget.execute([path], ports);
     return { kind: result.kind, refusal: result.refusal?.kind, launches: launches };
 }
 

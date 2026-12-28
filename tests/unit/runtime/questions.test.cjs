@@ -46,6 +46,17 @@ test("a run given nothing offers a folder to choose, or the settings", () => {
     assert.equal(start(standardAdditions(1), "ready"), "settings");
 });
 
+test("the build appears in the start title and leaves a destination question title unchanged", () => {
+    const app = standardAdditions();
+    const questions = createQuestions(app, "en", "4.0.0 (payload 123456789abc)");
+
+    assert.equal(questions.ask(startQuestion("Terminal", "ready")), "choose");
+    assert.equal(questions.ask(folderQuestion("/work", null, "Terminal", files())), "inside");
+    assert.deepEqual(app.asked.map(({ options }) => options.withTitle), [
+        "Term At Target · 4.0.0 (payload 123456789abc)", "Term At Target"
+    ]);
+});
+
 test("a chosen app that is not installed is said, and only the settings are offered", () => {
     const app = standardAdditions();
 

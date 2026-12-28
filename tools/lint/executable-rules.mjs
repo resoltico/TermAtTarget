@@ -1,14 +1,7 @@
-/*
- * Every binary the action runs is named in src/runtime/executables.js and
- * nowhere else, so the external surface of the artifact is a file you can
- * read rather than a fact to reassemble from the modules that use it.
- *
- * A rule about where code lives, checked where the code is written: the
- * artifact is a render of src/, so nothing can be true of one and not the
- * other.
+/* Terminal delivery uses AppKit and the action launches no executable
+ * helper. This check flags literal paths to executable directories in
+ * production source. It does not interpret dynamically assembled paths.
  */
-const EXECUTABLES_MODULE = "src/runtime/executables.js";
-
 const ABSOLUTE_EXECUTABLE =
     /"(?<path>\/(?:s?bin|usr\/s?bin|usr\/local\/bin|opt\/(?:homebrew|local)\/bin)\/[\w.-]+)"/gu;
 
@@ -22,7 +15,7 @@ export function executablePathsIn(content) {
 export function checkExecutables(relativePath, content) {
     // The rule is about what the shipped action runs. A test naming a path as
     // a fixture is asserting against it, not invoking it.
-    if (!relativePath.startsWith("src/") || relativePath === EXECUTABLES_MODULE) {
+    if (!relativePath.startsWith("src/")) {
         return;
     }
 
@@ -30,9 +23,7 @@ export function checkExecutables(relativePath, content) {
 
     if (named.length > 0) {
         throw new Error(
-            `${relativePath}: names ${named.join(", ")} directly; every ` +
-            `executable belongs in ${EXECUTABLES_MODULE}, which is the one ` +
-            "place the action's external surface is written down"
+            `${relativePath}: names ${named.join(", ")} directly; the action uses AppKit and has no executable helper`
         );
     }
 }

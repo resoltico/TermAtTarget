@@ -13,17 +13,12 @@ if (!/^[\da-f]{40}$/u.test(commit) || report.source?.commit !== commit ||
     throw new Error("Native evidence must qualify this commit and these artifact bytes from a clean checkout.");
 }
 
-const FINISHED = {
-    quiet: { status: 0, reason: 1 }, failing: { status: 3, reason: 1 },
-    lingering: { status: 1, reason: 1 }, signalled: { status: 11, reason: 2 }
-};
+function verifiedLauncher(launcher) {
+    const failure = launcher?.absentApplication;
 
-function verifiedSupervisor(supervisor) {
-    return Object.entries(FINISHED).every(([name, { status, reason }]) =>
-        supervisor?.[name]?.finished === true && supervisor[name].status === status && supervisor[name].terminationReason === reason) &&
-        supervisor.flood?.finished === false && supervisor.flood.stopped === true &&
-        supervisor.stubborn?.finished === false && supervisor.stubborn.stopped === false &&
-        supervisor.unstartable === "native";
+    return launcher?.terminalIdentity === "verified" && launcher.wrongIdentityRejected === true &&
+        typeof failure?.domain === "string" && failure.domain.trim().length > 0 &&
+        Number.isSafeInteger(failure.code) && failure.code !== 0;
 }
 
 function verifiedPresentation(presentation) {
@@ -41,8 +36,8 @@ if (report.result !== "passed" || report.architecture !== "arm64" ||
 
 if (report.compiled !== true || report.aliasVolumeStayedDetached !== true || report.preferences !== true ||
     report.overlappingPreferences !== true ||
-    !verifiedPresentation(report.presentation) || !verifiedSupervisor(report.supervisor)) {
-    throw new Error("Native evidence must include compilation, alias volume, preferences, presentation and supervisor results.");
+    !verifiedPresentation(report.presentation) || !verifiedLauncher(report.launcher)) {
+    throw new Error("Native evidence must include compilation, alias volume, preferences, presentation and launcher results.");
 }
 
 console.log(`Qualified ${artifactSha256} on ${report.os} (${report.architecture}).`);

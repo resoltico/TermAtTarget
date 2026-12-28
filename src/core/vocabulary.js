@@ -25,12 +25,12 @@ const START = Object.freeze({ CHOOSE: "choose", SETTINGS: "settings" });
  * says: ready; a saved setting not recognised; or the chosen terminal app not
  * installed. Only a ready run offers a folder to choose.
  */
-const SETUP = Object.freeze({ READY: "ready", UNRECOGNISED: "unrecognised", MISSING: "missing" });
+const SETUP = Object.freeze({ READY: "ready", UNRECOGNISED: "unrecognised", MISSING: "missing", UNVERIFIED: "unverified" });
 
 /*
  * The terminal apps, each by the name it goes by. One belongs here only once
- * a shell it starts has been measured at the folder it was asked to open; how
- * each is reached is src/runtime/executables.js's.
+ * a shell it starts has been measured at the folder it was asked to open.
+ * The runtime owns the corresponding identities and delivery mechanism.
  *
  * `readsVariables` marks an app that expands environment variables in the
  * folder it is given. Measured for kitty 0.49.2, whether handed the folder by

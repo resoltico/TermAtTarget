@@ -8,7 +8,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { ask, pick, alert, chooseFolder } = require("../../../src/runtime/standard-additions.js");
+const { ask, pick, alert, alertChoice, chooseFolder } = require("../../../src/runtime/standard-additions.js");
 const { isCancellation } = require("../../../src/core/outcomes.js");
 
 const ANSWERS = { other: "Open in Parent", usual: "Open Inside" };
@@ -102,4 +102,36 @@ test("an alert says what went wrong, with OK as its only answer", () => {
 
     alert({ displayAlert: (...args) => seen.push(args) }, "en", "Heading", "Detail.");
     assert.deepEqual(seen, [["Heading", { message: "Detail.", as: "warning", buttons: ["OK"], defaultButton: "OK" }]]);
+});
+
+const ALERT = { summary: "Heading", message: "Detail.", actions: ["Settings…", "Diagnostics…"] };
+
+test("an actionable warning offers the supplied choices with Close for Return and Escape", () => {
+    const seen = [];
+    const app = {
+        displayAlert(...args) {
+            seen.push(args);
+            return { buttonReturned: "Diagnostics…" };
+        }
+    };
+
+    assert.equal(alertChoice(app, "en", ALERT), "Diagnostics…");
+    assert.deepEqual(seen, [["Heading", {
+        message: "Detail.", as: "warning", buttons: ["Settings…", "Diagnostics…", "Close"],
+        defaultButton: "Close", cancelButton: "Close"
+    }]]);
+});
+
+test("closing an actionable alert by button or Escape yields no action", () => {
+    assert.equal(alertChoice({ displayAlert: () => ({ buttonReturned: "Close" }) }, "en", ALERT), null);
+    const app = { displayAlert() { throw userCancelled(); } };
+
+    assert.equal(alertChoice(app, "en", ALERT), null);
+});
+
+test("an actionable alert diagnoses an unavailable or missing answer", () => {
+    for (const reply of [undefined, null, {}, { buttonReturned: "Other" }]) {
+        assert.throws(() => alertChoice({ displayAlert: () => reply }, "en", ALERT),
+            { kind: "invalidAnswer", params: { question: "alert" } });
+    }
 });

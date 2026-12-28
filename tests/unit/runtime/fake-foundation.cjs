@@ -44,7 +44,17 @@ const ENTRIES = {
 function attributeDictionary(entry) {
     return {
         isNil: () => false,
-        objectForKey: (key) => (entry.attributeMissing ? nil : box(entry[unwrap(key)]))
+        objectForKey(key) {
+            const name = unwrap(key);
+            if (entry.attributeMissing || entry[name] === null) {
+                return nil;
+            }
+            if (name === "device" || name === "inode") {
+                const exact = entry[name] ?? (name === "device" ? "17" : "1152921500311879705");
+                return { ...box(Number(exact)), stringValue: box(exact) };
+            }
+            return box(entry[name]);
+        }
     };
 }
 
@@ -135,6 +145,8 @@ function fakeFoundation(overrides = {}) {
         NSFileManager: { defaultManager: fileManager(entries, calls) },
         NSURL: urlClass(entries, calls),
         NSFileType: box("type"),
+        NSFileSystemNumber: box("device"),
+        NSFileSystemFileNumber: box("inode"),
         NSFileTypeDirectory: box("directory"),
         NSFileTypeRegular: box("regular"),
         NSFileTypeSymbolicLink: box("symlink"),

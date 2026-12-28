@@ -9,23 +9,24 @@ to follow a Finder alias or symbolic link the action receives.
 
 ## Install
 
-Term At Target targets macOS 12.3 or later. Download `Term-At-Target.jxa`,
-`SHA256SUMS` and `INSTALL.txt` from the
-[latest release](https://github.com/resoltico/TermAtTarget/releases/latest).
-The installation guide covers verification, Finder integration and
-shortcut input. [Installation guide](INSTALL.txt)
+Download [Term-At-Target.jxa](https://github.com/resoltico/TermAtTarget/releases/latest/download/Term-At-Target.jxa)
+from GitHub and paste it into a local Shortcuts Quick Action. Installation
+works without an Apple Account or iCloud. The installation guide covers
+verification, first-time setup, in-place updates and removal.
+[Installation guide](INSTALL.txt) · [Manifest and release evidence](https://github.com/resoltico/TermAtTarget/releases/latest)
+
+macOS 12.3 is the script's language and API target. GitHub Actions runs
+headless checks on macOS 15 Apple silicon. The release includes the
+logged-in Finder acceptance record with the tested macOS build,
+architecture and terminal versions. [Verification scope](QA.md#verification-limits)
 
 You can also build the script from a development checkout.
 [Building from source](CONTRIBUTING.md) · [Verification scope](QA.md#verification-limits)
 
-## Comparison
-
-| Option | Finder setup | Supported apps | How it chooses the location |
-| --- | --- | --- | --- |
-| Term At Target | Paste the script into a Shortcuts Quick Action | Terminal, Ghostty, iTerm2 and kitty | Take one item. Open a file's containing folder, open inside a folder or at its parent, or choose how to handle an alias or link. With no input, choose a folder or open Settings. |
-| [Apple's Terminal commands](https://support.apple.com/en-om/guide/terminal/trmlb20c7888/mac) | Use Finder's built-in path bar menu | Terminal | Control-click a folder in the path bar and choose a Terminal window or tab at that folder. |
-| [OpenInTerminal](https://github.com/Ji4n1ng/OpenInTerminal) | Install the app and enable its [Finder extension](https://github.com/Ji4n1ng/OpenInTerminal/blob/master/Resources/README-Config.md#finder-extension-configuration) for toolbar and context menus | Terminal apps including Terminal, iTerm2, Ghostty, kitty, WezTerm, Warp and cmux, plus editors and compatible custom apps | For terminal commands, use the first selected item or the Finder folder. Editor commands can open several selected items. |
-| [cdto](https://github.com/jbtule/cdto/releases/latest) | Add the app to the Finder toolbar | Terminal | Use the first selected item, or the front Finder window's folder when nothing is selected. |
+For a direct Terminal window or tab at a folder, Finder already offers
+those commands in its path bar. Term At Target adds a choice of terminal
+app and rules for selecting the destination from the supplied item.
+[Apple's Finder path bar commands](https://support.apple.com/guide/terminal/trmlb20c7888/mac)
 
 ## What opens where
 
@@ -38,15 +39,17 @@ You can also build the script from a development checkout.
 | One symbolic link | When Shortcuts supplies its target, the target follows the file or folder rule. When the action receives the link's own path, the link and folder policies determine where to open. |
 | Followed target is a folder | Applies the folder policy to the target. |
 | Followed target is a file | Opens the folder containing the target. |
-| Multiple items | Shows the single-selection requirement and opens nothing. |
+| Multiple ordinary files in one containing folder | Shows that folder for confirmation and makes one handoff if accepted. |
+| Other multiple selections | Asks you to select one item or ordinary files in one containing folder. |
 | Path ending in `/` | Requires a folder. A symbolic link with that spelling must lead to a folder even when the configured choice is to open the link's containing folder. |
 | Cancel | Opens nothing. |
 
-The questions show the item's name, its containing folder and the chosen
-terminal app. The home folder and locations inside it appear with a
-leading `~`. Return takes the default button and Esc cancels. If only one
-location is available, the question explains why and still lets you cancel.
-A link question checks the target when you choose to follow it.
+The interface uses English. Questions show the item's name, its containing
+folder and the chosen terminal app. The home folder and locations inside
+it appear with a leading `~`. Return takes the default button and Esc
+cancels. If only one location is available, the question explains why. A
+link question checks the target when you choose to follow it. The action
+hands off the resolved physical location after applying the selection rule.
 
 ```
 Where should Ghostty open?
@@ -62,8 +65,8 @@ alias targets, overlong paths, inaccessible locations and destinations that
 disappear. A path-length alert shows the path macOS was asked to resolve.
 A link can cause this alert even when the displayed path looks short.
 If macOS denies access, check the item's permissions in Finder's Get Info
-window. For a protected folder such as Desktop or Documents, also check
-the access Shortcuts has been given.
+window. For a protected folder such as Desktop or Documents, check the
+separate Files & Folders grants for Shortcuts and the terminal app.
 Finder aliases and symbolic links share a 32-hop limit. It includes mixed
 chains, links in path prefixes and loops. Questions and alerts isolate
 names and path components for right-to-left display. They escape invisible
@@ -71,18 +74,18 @@ controls such as line breaks and direction marks using forms like
 `\u{202E}`. Edge spaces remain visible inside quotes, and supported emoji
 and writing-system joiners stay as written.
 
-The action makes one open request for a successful handoff. A failed open
-command reports its exit status or the signal that stopped it. If the
-deadline passes before the result is known, the alert says how long the
-action waited and that the window may still appear. Each terminal app
-controls its own window and tab behaviour.
+The action checks the destination again before handing it to the verified
+terminal app. If macOS hasn't confirmed the handoff within the deadline,
+the alert says the window may still appear. A successful handoff is quiet.
+Each terminal controls its windows, tabs, profile and shell working directory.
 [Launch and path guarantees](SECURITY.md)
 
 ## Settings
 
-Run the shortcut with no input and choose **Settings…**. Choose a setting,
-select its value, and choose **Use** to save it or **Back** to return without
-saving. Choose **Done** to close Settings. [Input setup](INSTALL.txt)
+Run the shortcut with no input and choose **Settings…**. Its heading shows
+the running build. You can also reach Settings from a failed setup. Choose
+a setting, select its value, and choose **Use** to save it or **Back** to
+return without saving. Choose **Done** to close Settings. [Input setup](INSTALL.txt)
 
 | Setting | Values | Default |
 | --- | --- | --- |
@@ -90,12 +93,12 @@ saving. Choose **Done** to close Settings. [Input setup](INSTALL.txt)
 | When a folder is selected | Ask each time, Open inside, Open in parent | Ask each time |
 | When an alias or link is selected | Ask each time, Follow it, Open where it is | Ask each time |
 
-macOS locates each terminal app by its bundle identifier. If a saved app
-is unavailable, the settings list marks it "(not installed)". Open a newly
-downloaded app once from Applications before choosing it here. Term At Target
-refuses to hand kitty a path containing `$` because kitty may expand it.
-It also refuses to hand Ghostty a folder it cannot read because Ghostty may
-open your home folder instead.
+Term At Target verifies each terminal app's signing identity. Use Apple's
+Terminal or a build signed by its terminal vendor. Settings identifies the
+resolved application. Open a newly downloaded app once from Applications
+before choosing it here. Term At Target refuses to hand kitty a path
+containing `$` because kitty may expand it. It also refuses to hand Ghostty
+a folder it cannot read because Ghostty may open your home folder instead.
 
 Settings identifies unrecognised saved values so you can replace them.
 Run `defaults read com.resoltico.TermAtTarget` to inspect the preference

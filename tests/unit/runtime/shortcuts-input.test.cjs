@@ -21,7 +21,7 @@ test("one file, one folder or one alias comes out as a list of one", () => {
     assert.deepEqual(selectionOf([[item], options()]), [item]);
 });
 
-test("two items come out as two, for the one-item rule to refuse", () => {
+test("two items come out as two for the core to handle", () => {
     const items = [path("/a"), path("/b")];
 
     assert.deepEqual(selectionOf([items, options()]), items);
@@ -85,7 +85,7 @@ test("a flat list whose items only resemble the envelope is taken as it is", () 
     assert.equal(selectionOf(reversed), reversed);
 });
 
-test("only one received item reaches the path adapter", () => {
+test("each received item reaches the path adapter in order", () => {
     const item = {};
     const seen = [];
     const pathOf = (value) => {
@@ -94,12 +94,12 @@ test("only one received item reaches the path adapter", () => {
     };
 
     for (const empty of [null, undefined, [], [[], { source: "", ignoresInput: false }]]) {
-        assert.equal(readSelection(empty, pathOf), null);
+        assert.deepEqual(readSelection(empty, pathOf), []);
     }
 
-    assert.throws(() => readSelection([item, item], pathOf), { kind: "multipleSelection", params: {} });
+    const next = {};
     assert.deepEqual(seen, []);
-    assert.equal(readSelection(item, pathOf), "/work");
-    assert.equal(readSelection([item], pathOf), "/work");
-    assert.deepEqual(seen, [item, item]);
+    assert.deepEqual(readSelection(item, pathOf), ["/work"]);
+    assert.deepEqual(readSelection([item, next], pathOf), ["/work", "/work"]);
+    assert.deepEqual(seen, [item, item, next]);
 });

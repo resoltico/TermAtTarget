@@ -1,7 +1,7 @@
 "use strict";
 
 const { FOLDER, LINK, TERMINALS, terminalApp } = require("./vocabulary.js");
-const { escapeInvisible } = require("./present.js");
+const { escapeInvisible, presentPath } = require("./present.js");
 const { refuse } = require("./outcomes.js");
 const { render } = require("./messages.js");
 
@@ -20,14 +20,14 @@ const SETTINGS = Object.freeze({
     terminal: Object.freeze({
         values: Object.freeze(TERMINALS.map((terminal) => terminal.id)),
         initial: "terminal",
-        requiresInstalled: true,
+        requiresVerifiedApp: true,
         valueLabel: (locale, value) => terminalApp(value).name
     }),
     folder: Object.freeze({
-        values: Object.freeze(Object.values(FOLDER)), initial: FOLDER.ASK, requiresInstalled: false, valueLabel: optionLabel
+        values: Object.freeze(Object.values(FOLDER)), initial: FOLDER.ASK, requiresVerifiedApp: false, valueLabel: optionLabel
     }),
     link: Object.freeze({
-        values: Object.freeze(Object.values(LINK)), initial: LINK.ASK, requiresInstalled: false, valueLabel: optionLabel
+        values: Object.freeze(Object.values(LINK)), initial: LINK.ASK, requiresVerifiedApp: false, valueLabel: optionLabel
     })
 });
 
@@ -78,17 +78,21 @@ function formatSaved(saved, locale) {
 const settingLabel = (locale, key) => render(locale, `settings.${key}.label`);
 const valueLabel = (locale, key, value) => SETTINGS[key].valueLabel(locale, value);
 
-function rowLabel(locale, { key, value, saved, available }) {
+function rowLabel(locale, { key, value, saved, app }) {
     const label = settingLabel(locale, key);
 
     if (value === null) {
         return render(locale, "settings.unrecognised", { label, value: formatSaved(saved, locale) });
     }
 
-    const id = available ? "settings.row" : "settings.notInstalled";
+    const id = app === null ? "settings.row" : `settings.app.${app.kind}`;
     return render(locale, id, { label, value: valueLabel(locale, key, value) });
+}
+
+function appLocation(locale, { app }) {
+    return app?.path === undefined ? null : render(locale, "settings.appLocation", { path: presentPath(app.path) });
 }
 
 const settingPrompt = (locale, key) => render(locale, `settings.${key}.prompt`);
 
-module.exports = { SETTINGS, KEYS, knownSetting, settingsFrom, formatSaved, settingLabel, settingPrompt, valueLabel, rowLabel };
+module.exports = { SETTINGS, KEYS, knownSetting, settingsFrom, formatSaved, settingLabel, settingPrompt, valueLabel, rowLabel, appLocation };

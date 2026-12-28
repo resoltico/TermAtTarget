@@ -9,14 +9,11 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-test("the artifact runs exactly the executables the source names", async () => {
-    // The external surface is written down in one module. The artifact is a
-    // render of src/, so it must name what that module names and nothing else.
-    const { OPEN } = require("../../src/runtime/executables.js");
+test("the artifact names no executable helper", async () => {
     const { executablePathsIn } = await import("../../tools/lint/source-rules.mjs");
     const { renderRelease } = await import("../../tools/bundle.mjs");
 
-    assert.deepEqual(executablePathsIn(await renderRelease()), [OPEN]);
+    assert.deepEqual(executablePathsIn(await renderRelease()), []);
 });
 
 test("every file the gate discovers passes the source rules", async () => {

@@ -76,6 +76,6 @@ test("a question with an omitted choice explains that absence", () => {
         const prompt = questionText(question, "en");
 
         assert.match(prompt, firstLine);
-        assert.match(prompt, /“Open Where It Is” is unavailable\. kitty reads "\$"/u);
+        assert.match(prompt, /\n\n“Open Where It Is” is unavailable\. kitty reads "\$"/u);
     }
 });

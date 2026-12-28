@@ -3,13 +3,13 @@
  * loader reads it, selecting in Finder, and reading back what Shortcuts gave.
  */
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { HARNESS, HARNESS_DIRECTORY } from "./names.mjs";
 import { dismissAlert, observeRefusal } from "./alert.mjs";
-import { invokeRequest, requireIdle } from "./request.mjs";
+import { createPrivateStage, invokeRequest, requireIdle } from "./request.mjs";
 
 /*
  * The artifact under test saves its settings in a domain of the harness's own,
@@ -21,6 +21,7 @@ const require = createRequire(import.meta.url);
 const { failureReport } = require("../../../src/core/failure-report.js");
 const { SOURCE_LOCALE } = require("../../../src/core/messages.js");
 const { refuse } = require("../../../src/core/outcomes.js");
+const { interfaceText } = require("../../../src/runtime/interface-messages.js");
 const STAGED_ARTIFACT = path.join(HARNESS_DIRECTORY, "artifact.jxa");
 const DOMAIN = "\"com.resoltico.TermAtTarget\"";
 const UNATTENDED = { terminal: "terminal", folder: "inside", link: "follow" };
@@ -31,8 +32,7 @@ export function assertInstalled() {
     const missing = Object.values(HARNESS).filter((name) => !installed.includes(name));
 
     if (missing.length > 0) {
-        throw new Error(`Not installed: ${missing.join(", ")}. Run node tests/integration/shortcuts/build.mjs ` +
-            "and add each shortcut it prints.");
+        throw new Error(`Not installed: ${missing.join(", ")}. Create the local QA shortcuts as described in QA.md.`);
     }
 }
 
@@ -58,10 +58,7 @@ async function releaseStage(directory) {
 }
 
 export async function withStagedArtifact(production, run) {
-    await mkdir(path.dirname(HARNESS_DIRECTORY), { recursive: true });
-    // Both installed shortcuts use the same loader. An existing directory
-    // means that a run is active or needs recovery after interruption.
-    await mkdir(HARNESS_DIRECTORY);
+    await createPrivateStage(HARNESS_DIRECTORY);
     const domain = `com.resoltico.TermAtTarget.qa.${randomUUID()}`;
 
     try {
@@ -104,19 +101,31 @@ export function runRoute(route, items) {
     });
 }
 
-export async function withRefusalTitle(artifact, request, run) {
+function expectedRefusal(production, request) {
     const { heading, message } = failureReport(SOURCE_LOCALE, refuse("multipleSelection"));
-    const title = `${heading} (QA ${request})`;
+    const match = /return __TermAtTarget\.run\(input, (?<label>"[^"\n]+")\);\n\}\n$/u.exec(production);
+    if (match === null) {
+        throw new Error("The staged artifact does not declare its build label in run().");
+    }
+
+    const build = JSON.parse(match.groups.label);
+    const buildTitle = interfaceText(SOURCE_LOCALE, "dialog.buildTitle", { build });
+    const button = interfaceText(SOURCE_LOCALE, "dialog.close");
+    return { heading, title: `${heading} (QA ${request})`, message: `${message}\n\n${buildTitle}`, button };
+}
+
+export async function withRefusalTitle(artifact, request, run) {
     const production = await readFile(artifact, "utf8");
+    const { heading, ...expected } = expectedRefusal(production, request);
     const original = JSON.stringify(heading);
 
     if (production.split(original).length !== 2) {
         throw new Error("The staged artifact must contain exactly one multiple-selection heading.");
     }
 
-    await writeFile(artifact, production.replace(original, JSON.stringify(title)));
+    await writeFile(artifact, production.replace(original, JSON.stringify(expected.title)));
     try {
-        return await run({ title, message });
+        return await run(expected);
     } finally {
         await writeFile(artifact, production);
     }
