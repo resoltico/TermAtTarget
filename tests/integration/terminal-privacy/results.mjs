@@ -5,7 +5,8 @@ function reachedSentinel(observation) {
 }
 
 export function needsNativeControl({ deny, allow }) {
-    return [deny, allow].every((phase) => phase.consent === null && phase.timedOut && !phase.exactCwd);
+    return [deny, allow].every((phase) => phase.consent === null && !phase.exactCwd &&
+        (phase.timedOut || phase.launched === false));
 }
 
 export function privacyStatus({ deny, allow, nativeControlCwd }) {

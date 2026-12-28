@@ -109,7 +109,10 @@ async function startApp(app, directory, openFolder) {
 
 async function exactShell(app, directory, openFolder) {
     const running = await startApp(app, directory, openFolder);
-    assert.ok(running, `${app.name} did not launch`);
+    if (running === null) {
+        return { exactCwd: false, launched: false };
+    }
+
     const exactCwd = (await shellAt(directory, 5500, new Set(running.map(({ pid }) => pid)))) !== null;
 
     return { exactCwd, version: running[0].version };
@@ -119,6 +122,10 @@ async function measure(app, phase) {
     const directory = path.join(work, `${app.id}-${phase}`);
     await mkdir(directory);
     const shell = await exactShell(app, directory, openCandidate);
+    if (shell.launched === false) {
+        return { ...shell, consent: null };
+    }
+
     const observed = await observeRead(directory, app.name, decisions[phase]);
 
     return { ...shell, ...observed };

@@ -6,6 +6,7 @@ const load = () => import("../../integration/terminal-privacy/results.mjs");
 
 const readable = { exactCwd: true, consent: null, exitCode: 0, readExactSentinel: true };
 const timedOut = { exactCwd: false, consent: null, timedOut: true };
+const launchUnavailable = { exactCwd: false, consent: null, launched: false };
 const denied = { exactCwd: true, consent: "Don't Allow", exitCode: 1, deniedRead: true };
 const allowed = { ...readable, consent: "Allow" };
 
@@ -23,8 +24,10 @@ test("a missing handoff is unavailable only if the independent macOS control als
     const missing = { deny: timedOut, allow: timedOut };
 
     assert.equal(needsNativeControl(missing), true);
+    assert.equal(needsNativeControl({ deny: timedOut, allow: launchUnavailable }), true);
     assert.equal(needsNativeControl({ deny: timedOut, allow: allowed }), false);
     assert.equal(privacyStatus({ ...missing, nativeControlCwd: false }), "nativeHandoffUnavailable");
     assert.equal(privacyStatus({ ...missing, nativeControlCwd: true }), "failed");
     assert.equal(privacyStatus(missing), "failed");
+    assert.equal(privacyStatus({ deny: timedOut, allow: launchUnavailable, nativeControlCwd: false }), "nativeHandoffUnavailable");
 });
