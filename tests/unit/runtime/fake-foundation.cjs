@@ -27,6 +27,7 @@ const nativeError = (text, code = "260") => ({
     isNil: () => false,
     localizedDescription: box(text),
     domain: box("NSCocoaErrorDomain"),
+    userInfo: { objectForKey: () => nil },
     code
 });
 const fill = (out, source) => Object.assign(out, source);

@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const { mkdtemp, rm, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
@@ -9,6 +9,27 @@ const test = require("node:test");
 
 const root = path.resolve(__dirname, "../..");
 const load = () => import("../../tests/integration/native-inputs.mjs");
+
+test("the native entry point rejects a mistyped mode before running a suite", () => {
+    const result = spawnSync(process.execPath, ["tests/integration/macos.mjs", "--dialgos"], { cwd: root, encoding: "utf8" });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Unknown option '--dialgos'/u);
+});
+
+test("the dialog verifier rejects missing, extra and incorrect results", async () => {
+    const { checkDialogs } = await import("../../tests/integration/dialog-check.mjs");
+    const questions = { start: "invalidAnswer", folder: "invalidAnswer", link: "invalidAnswer", group: "invalidAnswer" };
+    const expected = { ...questions, alert: null };
+
+    for (const result of [{}, questions, { ...expected, extra: null }, { ...expected, group: null }]) {
+        assert.throws(() => checkDialogs(() => result), /must show every declared question/u);
+    }
+    assert.deepEqual(checkDialogs((mode) => {
+        assert.equal(mode, "dialogs");
+        return expected;
+    }), expected);
+});
 
 test("the staged native run reads its explicit candidate and harness and refuses missing inputs", async (context) => {
     const directory = await mkdtemp(path.join(tmpdir(), "term-at-target-inputs-"));

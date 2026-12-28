@@ -90,6 +90,7 @@ function filesystemRefusal(error) {
         case "permissionDenied":
             return refuse("locationUnreadable", { path: error.params.path });
         case "pathInvalidName":
+        case "pathLengthExceeded":
             return refuse("pathTooLong", { path: error.params.path });
         default:
             return null;

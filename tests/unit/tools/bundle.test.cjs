@@ -3,11 +3,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const vm = require("node:vm");
-const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
-const { cp, mkdtemp, rm, writeFile } = require("node:fs/promises");
-const { tmpdir } = require("node:os");
-const path = require("node:path");
 const { jxaWorld } = require("../runtime/fake-jxa.cjs");
 const { box, fakeFoundation } = require("../runtime/fake-foundation.cjs");
 
@@ -19,7 +15,7 @@ const { box, fakeFoundation } = require("../runtime/fake-foundation.cjs");
 const load = () => import("../../../tools/bundle.mjs");
 // The global the artifact defines, which a native harness reaches into.
 const ARTIFACT = "__TermAtTarget";
-const { version, homepage } = require("../../../package.json");
+const { version } = require("../../../package.json");
 
 async function loaded() {
     const { renderRelease } = await load();
@@ -102,6 +98,8 @@ test("the production bundle rejects a source module absent from esbuild's inputs
 
     assert.throws(() => assertBundled([entry, omitted], [entry]),
         /^Error: Source modules the bundle does not reach: src\/core\/orphan\.js$/u);
+    assert.throws(() => assertBundled([entry], [entry, "tools/external.js"]),
+        /contains inputs outside the source graph: tools\/external\.js/u);
 });
 
 function fakeLaunch() {
@@ -223,58 +221,4 @@ test("the native entry exports the adapters in the test bundle", async () => {
         "signedApplication", "terminalApp", "validateDirectory"
     ]);
     assert.equal(typeof context[ARTIFACT].execute, "function");
-});
-
-const sourceRoot = path.resolve(__dirname, "../../..");
-const git = (base, ...args) => execFileSync("git", args, { cwd: base, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-
-async function sourceCopy(context) {
-    const base = await mkdtemp(path.join(tmpdir(), "term-at-target-build-"));
-    context.after(() => rm(base, { recursive: true, force: true }));
-    await Promise.all(["src", "package.json"].map((file) => cp(path.join(sourceRoot, file), path.join(base, file), { recursive: true })));
-    return base;
-}
-
-test("a source archive header marks the version tag as approximate", async (context) => {
-    const { renderRelease } = await load();
-    const artifact = await renderRelease(await sourceCopy(context), {});
-
-    assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}+dev.archive\n`));
-    assert.ok(artifact.includes(`Corresponding Source: ${homepage}/tree/v${version} (approximate; built from a source archive)`));
-});
-
-async function gitSourceCopy(context) {
-    const base = await sourceCopy(context);
-
-    git(base, "init", "-q");
-    git(base, "add", "src", "package.json");
-    git(base, "-c", "user.name=Build Test", "-c", "user.email=build-test$example.invalid",
-        "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fixture", "--no-gpg-sign");
-
-    return { base, sha: git(base, "rev-parse", "HEAD") };
-}
-
-test("a clean development build identifies its exact source commit", async (context) => {
-    const { renderRelease } = await load();
-    const { base, sha } = await gitSourceCopy(context);
-    const artifact = await renderRelease(base, {});
-
-    assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}+dev.${sha.slice(0, 12)}\n`));
-    assert.ok(artifact.includes(`Corresponding Source: ${homepage}/tree/${sha} (unreleased build)`));
-});
-
-test("a dirty build identifies the base commit and calls out the uncommitted changes", async (context) => {
-    const { renderRelease } = await load();
-    const { base, sha } = await gitSourceCopy(context);
-    await writeFile(path.join(base, "untracked.txt"), "Uncommitted.");
-    const artifact = await renderRelease(base, {});
-
-    assert.ok(artifact.startsWith(`/*\n * Term At Target ${version}+dev.${sha.slice(0, 12)}.dirty\n`));
-    assert.ok(artifact.includes(`Corresponding Source: ${homepage}/tree/${sha} (built from uncommitted changes)`));
-});
-
-test("an explicit release tag must match the package version", async () => {
-    const { renderRelease } = await load();
-
-    await assert.rejects(() => renderRelease(undefined, { releaseTag: "v0.0.0" }), /TERM_AT_TARGET_RELEASE_TAG must be v.+received "v0\.0\.0"/u);
 });

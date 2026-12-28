@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const fc = require("fast-check");
 const { physicalPath, resolveTarget } = require("../../../src/core/resolve.js");
-const { fixture } = require("../../helpers.cjs");
+const { fixture, cyclicFixture } = require("../../helpers.cjs");
 
 const directory = { kind: "directory" };
 const link = (target) => ({ kind: "symlink", target });
@@ -76,7 +76,8 @@ test("an alias cycle of any length exhausts the shared budget", async () => {
             items[`/${name}`] = alias(`/${ring[(index + 1) % ring.length]}`);
         });
 
-        assert.throws(() => resolveTarget(`/${ring[0]}`, fixture(items)), { kind: "tooManyLinks", params: { path: `/${ring[0]}` } });
+        assert.throws(() => resolveTarget(`/${ring[0]}`, cyclicFixture(items)),
+            { kind: "tooManyLinks", params: { path: `/${ring[0]}` } });
     }));
 });
 

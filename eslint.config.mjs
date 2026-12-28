@@ -31,7 +31,7 @@ const nativeModes = ["launchEvidence", "terminalMode", "runningTerminals", "dial
 
 export default [
     {
-        ignores: generatedDirectories.map((directory) => `**/${directory}/`)
+        ignores: ["!**/node_modules/", ...generatedDirectories.map((directory) => `${directory}/`)]
     },
 
     { linterOptions: { noInlineConfig: true } },

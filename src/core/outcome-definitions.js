@@ -118,6 +118,7 @@ const OUTCOMES = Object.freeze({
     native: fault(NATIVE_DETAILS, nativeBody),
     permissionDenied: fault(NATIVE_DETAILS, nativeBody),
     pathInvalidName: fault(NATIVE_DETAILS, nativeBody),
+    pathLengthExceeded: fault(NATIVE_DETAILS, nativeBody),
     symlinkLoop: fault(NATIVE_DETAILS, nativeBody),
     fileMissing: fault(NATIVE_DETAILS, nativeBody),
     aliasUnresolved: fault(NATIVE_DETAILS, nativeBody),

@@ -96,27 +96,24 @@ function presentPath(path) {
 /*
  * A folder inside the person's home folder, written from "~" -- shorter to
  * read, and never the same text as another folder, since every other path
- * shown begins with "/" or a quote. Null when it is not inside it. A home that
- * is missing or not absolute matches no absolute path; a home at the root
- * would match every one, so it is not used.
+ * shown begins with "/" or a quote. A missing or relative home is ignored.
+ * A home at the root would shorten every path, so it is also ignored.
  */
-function fromHome(path, home) {
-    if (home === "/") {
-        return null;
+function presentHomeRelativePath(path, home) {
+    if (!home?.startsWith("/") || home === "/") {
+        return presentPath(path);
     }
 
     if (path === home) {
         return "~";
     }
 
-    return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : null;
+    return presentPath(path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
 }
 
 // A folder's name and the folder it is in, each ready to show.
 function presentLocation(path, home = null) {
-    const parent = parentPath(path);
-
-    return { name: presentName(path.slice(path.lastIndexOf("/") + 1)), parent: presentPath(fromHome(parent, home) ?? parent) };
+    return { name: presentName(path.slice(path.lastIndexOf("/") + 1)), parent: presentHomeRelativePath(parentPath(path), home) };
 }
 
-module.exports = { presentName, presentPath, presentLocation, escapeInvisible };
+module.exports = { presentName, presentPath, presentHomeRelativePath, presentLocation, escapeInvisible };

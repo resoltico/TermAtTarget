@@ -223,7 +223,7 @@ function commonDestination([first, ...rest], terminal, files, ask) {
         }
     }
 
-    askAnswer(groupQuestion(approved.path, terminal.name), ask);
+    askAnswer(groupQuestion(approved.path, terminal.name, files.home()), ask);
     return confirmDirectory(approved, files, terminal, approved.source);
 }
 

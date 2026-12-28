@@ -18,7 +18,7 @@ for (const relativePath of files) {
     await checkSourceFile(relativePath);
 }
 
-const workflowStatus = await checkWorkflows({ required: process.env.GITHUB_ACTIONS === "true" });
+const workflowStatus = await checkWorkflows();
 const languageTarget = await checkLanguageTarget();
 const consistency = await checkConsistency();
 const ignored = await checkIgnores();

@@ -163,5 +163,6 @@ test("nothing outside it is", () => {
     assert.equal(parentOf("/top", "/"), "/", "home at the root is not shortened");
     assert.equal(parentOf("/top/x", "/"), "/\u{2068}top\u{2069}");
     assert.equal(parentOf("/top/x", null), "/\u{2068}top\u{2069}");
+    assert.equal(parentOf("/top/x", ""), "/\u{2068}top\u{2069}");
     assert.equal(parentOf("/rel/x/y", "rel/x"), "/\u{2068}rel\u{2069}/\u{2068}x\u{2069}", "nor a home that is not absolute");
 });

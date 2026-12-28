@@ -1,6 +1,7 @@
 import { parse } from "acorn";
 import { renderRelease } from "../bundle.mjs";
 import { metadata } from "../repository.mjs";
+import { isIdentifierValue, memberName, syntaxEntries } from "../javascript.mjs";
 
 /*
  * The released artifact runs in JavaScriptCore under osascript, whose feature
@@ -20,17 +21,19 @@ import { metadata } from "../repository.mjs";
  *
  */
 export const LATE_FEATURES = [
-    ["static {", "Safari 16.4 / macOS 13.3", "a plain assignment after the class"],
-    [".toSorted(", "Safari 16 / macOS 13", ".slice().sort()"],
-    [".toReversed(", "Safari 16 / macOS 13", ".slice().reverse()"],
-    [".toSpliced(", "Safari 16 / macOS 13", ".slice() then splice"],
-    [".with(", "Safari 16 / macOS 13", "a copy then assignment"],
-    ["Array.fromAsync(", "Safari 16.4 / macOS 13.3", "an explicit loop"],
-    ["Object.groupBy(", "Safari 17.4 / macOS 14.4", "a plain reduce"],
-    ["Map.groupBy(", "Safari 17.4 / macOS 14.4", "a plain reduce"],
-    ["Promise.withResolvers(", "Safari 17.4 / macOS 14.4", "an explicit executor"],
-    ["RegExp.escape(", "Safari 18.2 / macOS 15.2", "a manual escape"],
-    ["structuredClone(", "a Web API absent from osascript", "an explicit copy"]
+    ["class static block", "Safari 16.4 / macOS 13.3", "a plain assignment after the class"],
+    [".toSorted", "Safari 16 / macOS 13", ".slice().sort()"],
+    [".toReversed", "Safari 16 / macOS 13", ".slice().reverse()"],
+    [".toSpliced", "Safari 16 / macOS 13", ".slice() then splice"],
+    [".with", "Safari 16 / macOS 13", "a copy then assignment"],
+    [".isWellFormed", "Safari 16.4 / macOS 13.3", "an explicit lone-surrogate check"],
+    [".toWellFormed", "Safari 16.4 / macOS 13.3", "an explicit lone-surrogate replacement"],
+    ["Array.fromAsync", "Safari 16.4 / macOS 13.3", "an explicit loop"],
+    ["Object.groupBy", "Safari 17.4 / macOS 14.4", "a plain reduce"],
+    ["Map.groupBy", "Safari 17.4 / macOS 14.4", "a plain reduce"],
+    ["Promise.withResolvers", "Safari 17.4 / macOS 14.4", "an explicit executor"],
+    ["RegExp.escape", "Safari 18.2 / macOS 15.2", "a manual escape"],
+    ["structuredClone", "a Web API absent from osascript", "an explicit copy"]
 ];
 
 const LANGUAGE = /^ES(?<year>\d{4})$/u;
@@ -49,23 +52,30 @@ export function targetOf(meta) {
     return { year: Number(declared.groups.year), macOS: meta.minimumMacOS };
 }
 
-// The artifact is minified, so `static {` arrives as `static{`: tokens are
-// compared with whitespace removed from both sides.
-const compact = (text) => text.replace(/\s+/gu, "");
-
-export function findLateFeatures(release, features = LATE_FEATURES) {
-    if (features.length === 0) {
-        throw new Error("the language target has no features left to reject");
+// Named accesses only. There is no receiver type or computed-name inference.
+function namedFeatures(entry) {
+    const { node } = entry;
+    if (node.type === "StaticBlock") {
+        return ["class static block"];
     }
 
-    const code = compact(release);
+    const property = memberName(node);
+    if (property !== null) {
+        return node.object.type === "Identifier" ? [`.${property}`, `${node.object.name}.${property}`] : [`.${property}`];
+    }
 
-    return features.filter(([token]) => code.includes(compact(token)));
+    return isIdentifierValue(entry) ? [node.name] : [];
+}
+
+function findLateFeatures(syntax) {
+    const named = new Set([...syntaxEntries(syntax)].flatMap(namedFeatures));
+
+    return LATE_FEATURES.filter(([name]) => named.has(name));
 }
 
 export function checkSyntax(release, target) {
     try {
-        parse(release, { ecmaVersion: target.year, sourceType: "script" });
+        return parse(release, { ecmaVersion: target.year, sourceType: "script" });
     } catch (error) {
         throw new Error(
             `released artifact is not ES${target.year} script syntax: ${error.message}`,
@@ -75,12 +85,12 @@ export function checkSyntax(release, target) {
 }
 
 export function checkFeatures(release, target) {
-    const found = findLateFeatures(release);
+    const found = findLateFeatures(checkSyntax(release, target));
 
     if (found.length > 0) {
         const detail = found
-            .map(([token, since, instead]) =>
-                `  ${token} requires ${since}; use ${instead}`)
+            .map(([name, since, instead]) =>
+                `  ${name} requires ${since}; use ${instead}`)
             .join("\n");
 
         throw new Error(
@@ -95,8 +105,6 @@ export function checkFeatures(release, target) {
 export async function checkLanguageTarget(render = renderRelease, describe = metadata) {
     const target = targetOf(await describe());
     const release = await render();
-
-    checkSyntax(release, target);
 
     return checkFeatures(release, target);
 }

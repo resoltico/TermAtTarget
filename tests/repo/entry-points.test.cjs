@@ -14,41 +14,56 @@ const test = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { parse } = require("acorn");
+const { staticString, syntaxEntries } = require("../../tools/javascript.mjs");
+
 const ROOT = path.resolve(__dirname, "../..");
 
-const DEPENDENCY_FREE = ["tools/select-candidate.mjs", "tools/release-notes.mjs", "tools/verify-native.mjs", "tools/verify-finder.mjs"];
-const IMPORT = /^import[^;]*?from\s+"(?<from>[^"]+)";/gmu;
-const REQUIRE = /\brequire\("(?<from>[^"]+)"\)/gu;
+const DEPENDENCY_FREE = ["tools/select-candidate.mjs", "tools/release-notes.mjs", "tools/verify-native.mjs",
+    "tools/verify-finder.mjs", "tools/verify-source-candidate.mjs"];
+const readSource = (relative) => fs.readFileSync(path.join(ROOT, relative), "utf8");
 
-function importsIn(relative) {
-    const source = fs.readFileSync(path.join(ROOT, relative), "utf8");
-
-    return [...source.matchAll(IMPORT), ...source.matchAll(REQUIRE)]
-        .map((match) => match.groups.from)
-        .filter((specifier) => !specifier.startsWith("node:"));
-}
-
-function reach(relative, seen, bare) {
-    if (seen.has(relative)) {
-        return;
+function moduleArgument(node) {
+    if (node.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === "require") {
+        return node.arguments[0];
     }
 
-    seen.add(relative);
+    if (["ImportDeclaration", "ImportExpression", "ExportNamedDeclaration", "ExportAllDeclaration"].includes(node.type)) {
+        return node.source;
+    }
 
-    for (const specifier of importsIn(relative)) {
-        if (specifier.startsWith(".")) {
-            reach(path.join(path.dirname(relative), specifier), seen, bare);
-        } else {
-            bare.set(specifier, relative);
+    return null;
+}
+
+function importsIn(source, relative) {
+    const tree = parse(source, { ecmaVersion: "latest", sourceType: relative.endsWith(".mjs") ? "module" : "commonjs" });
+
+    return [...syntaxEntries(tree)].flatMap(({ node }) => {
+        const argument = moduleArgument(node);
+        if (argument === null) {
+            return [];
         }
-    }
+        const specifier = argument === undefined ? null : staticString(argument);
+        assert.notEqual(specifier, null, `${relative} must use a static module specifier`);
+        return specifier.startsWith("node:") ? [] : [specifier];
+    });
 }
 
-function packagesReached(entry) {
-    const seen = new Set();
+function packagesReached(entry, read = readSource) {
+    const seen = new Set([entry]);
     const bare = new Map();
 
-    reach(entry, seen, bare);
+    for (const relative of seen) {
+        for (const specifier of importsIn(read(relative), relative)) {
+            if (specifier.startsWith("./") || specifier.startsWith("../")) {
+                const target = path.posix.normalize(path.posix.join(path.posix.dirname(relative), specifier));
+                assert.ok(!target.startsWith("../"), `${relative} imports a file outside the repository`);
+                seen.add(target);
+            } else {
+                bare.set(specifier, relative);
+            }
+        }
+    }
 
     return { seen, bare };
 }
@@ -75,4 +90,17 @@ test("the finder verifier reaches the core catalogue's CommonJS dependencies", (
 
     assert.ok(seen.has("src/core/vocabulary.js"));
     assert.ok(seen.has("src/core/messages.js"));
+});
+
+test("side-effect imports, re-exports and deferred module imports are checked", () => {
+    const modules = {
+        "entry.mjs": "import './side-effect.mjs'; export * from './exports.mjs'; import('./deferred.cjs');",
+        "side-effect.mjs": "import 'side-effect-package';",
+        "exports.mjs": "export { helper } from 're-exported-package';",
+        "deferred.cjs": "/* require('comment') */ require ( 'deferred-package' );"
+    };
+    const { bare } = packagesReached("entry.mjs", (name) => modules[name]);
+
+    assert.deepEqual([...bare.keys()], ["side-effect-package", "re-exported-package", "deferred-package"]);
+    assert.throws(() => packagesReached("entry.mjs", () => "import(process.argv[2]);"), /must use a static module specifier/u);
 });

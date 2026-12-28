@@ -17,7 +17,7 @@ test("each construct that would load or run outside code is named", async () => 
     const cases = [
         ["eval (text)", "eval"],
         ["new Function('x')", "new Function"],
-        ["await import('./x.js')", "dynamic import"],
+        ["import('./x.js')", "dynamic import"],
         ["fetch (url)", "fetch"],
         ["process.env.HOME", "Node's process"],
         ["Buffer.from(text)", "Node's Buffer"]
@@ -36,7 +36,9 @@ test("a word that merely contains one is not one", async () => {
     for (const code of [
         "retrieval(x)", "prefetch(url)", "task.process.x", "myBuffer.from(x)",
         "loader.import(x)", "const importance = 1;", "newFunction(x)",
-        "task.eval(x)", "$process.x", "window.fetch(x)"
+        "task.eval(x)", "$process.x", "window.fetch(x)",
+        "// eval(x); process.argv; import('./helper.js')",
+        'const note = "new Function(x); fetch(x)";'
     ]) {
         assert.deepEqual(forbiddenIn(code), [], code);
     }
@@ -110,7 +112,8 @@ test("a shipped module may not write to disk, by any of the ways Foundation or l
         ["data.writeToURLAtomically(u, true)", "writeToURLAtomically"],
         ["pipe.fileHandleForWriting", "fileHandleForWriting"],
         ["fm.setAttributesOfItemAtPathError(a, p, e)", "setAttributesOfItemAtPathError"],
-        ["fm.trashItemAtURLResultingItemURLError(u)", "trashItemAtURLResultingItemURLError"]
+        ["fm.trashItemAtURLResultingItemURLError(u)", "trashItemAtURLResultingItemURLError"],
+        ["data['writeToURLAtomically'](u, true)", "writeToURLAtomically"]
     ];
 
     for (const [code, name] of writes) {
@@ -129,7 +132,8 @@ test("prose that mentions a write, and reads that resemble one, are not writes",
 
     for (const code of [
         "// another process can rename or unlink it", "fileManager(bridge)", "stderr.fileHandleForReading",
-        "const mkdirs = 1;", "renamed.push(x)", "readDataOfLength(4096)"
+        "const mkdirs = 1;", "renamed.push(x)", "readDataOfLength(4096)",
+        'const note = "ns.mkdir(dir)";'
     ]) {
         assert.equal(writesIn(code), null, code);
     }
@@ -145,5 +149,5 @@ test("only the preferences module may reach the saved settings", async () => {
         () => checkBoundaries("src/runtime/host.js", "$.NSUserDefaults.standardUserDefaults;\n"),
         /^Error: src\/runtime\/host\.js: names NSUserDefaults; the saved settings are written only by src\/runtime\/preferences\.js, so what the action writes is in one place$/u
     );
-    assert.doesNotThrow(() => checkBoundaries("src/runtime/host.js", "const MyNSUserDefaultsish = 1;\n"));
+    assert.doesNotThrow(() => checkBoundaries("src/runtime/host.js", 'const libraryName = "NSUserDefaults";\n'));
 });

@@ -12,6 +12,18 @@ test("well-formed content passes", async () => {
     assert.doesNotThrow(() => checkContent("a.js", "const a = 1;\n"));
 });
 
+test("a Node coverage directive is rejected even in a string", async () => {
+    const { checkContent } = await loadRules();
+
+    assert.throws(() => checkContent("tools/probe.mjs", "/* node:coverage disable */\nexport const sample = 1;\n"),
+        /Node coverage directives are forbidden/u);
+    assert.throws(() => checkContent("src/core/sample.js", "/* node:coverage ignore next 3 */\nmodule.exports = 1;\n"),
+        /Node coverage directives are forbidden/u);
+    assert.throws(() => checkContent("tools/probe.mjs", 'const prose = "/* node:coverage disable */";\n'),
+        /Node coverage directives are forbidden/u);
+    assert.doesNotThrow(() => checkContent("tools/probe.mjs", 'const prose = "The Node coverage disable directive suppresses coverage.";\n'));
+});
+
 test("a missing final newline is rejected", async () => {
     const { checkContent } = await loadRules();
 

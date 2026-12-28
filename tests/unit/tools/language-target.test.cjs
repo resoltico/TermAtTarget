@@ -29,19 +29,25 @@ test("each rejected feature is on its own line", async () => {
 
     assert.throws(
         () => checkFeatures("a.toSorted();\nObject.groupBy(b, c);", TARGET),
-        /toSorted\( requires [^\n]+\n {2}Object\.groupBy\(/u
+        /toSorted requires [^\n]+\n {2}Object\.groupBy/u
     );
 });
 
-test("every listed feature is detected, and rejected naming the floor", async () => {
-    const { LATE_FEATURES, checkFeatures, findLateFeatures } = await loadTarget();
+test("the documented late constructs are rejected in valid JavaScript", async () => {
+    const { checkFeatures } = await loadTarget();
+    const examples = [
+        "class A { static {} }", "input.toSorted", "input.toReversed()",
+        "input.toSpliced(1, 0)", "input.with(0, 1)", "String.prototype.isWellFormed",
+        "input.toWellFormed()", "Array.fromAsync(source)", "Object.groupBy(items, key)",
+        "Map.groupBy(items, key)", "Promise.withResolvers()", "RegExp.escape(text)",
+        "structuredClone(source)", "input['toSorted']()"
+    ];
 
-    for (const [token] of LATE_FEATURES) {
-        assert.equal(findLateFeatures(`const x = a${token}b);`).length, 1, `${token} must be found`);
+    for (const source of examples) {
         assert.throws(
-            () => checkFeatures(`const x = a${token}b);`, TARGET),
+            () => checkFeatures(source, TARGET),
             /^Error: released artifact uses features newer than macOS 12\.3 \(ES2022\):\n/u,
-            `${token} must be rejected`
+            source
         );
     }
 });
@@ -50,19 +56,16 @@ test("the rejection names the version and the alternative", async () => {
     const { checkFeatures } = await loadTarget();
 
     assert.throws(() => checkFeatures("a.toSorted()", TARGET), (error) => {
-        assert.match(error.message, /\.toSorted\( requires Safari 16 \/ macOS 13; use \.slice\(\)\.sort\(\)$/u);
+        assert.match(error.message, /\.toSorted requires Safari 16 \/ macOS 13; use \.slice\(\)\.sort\(\)$/u);
 
         return true;
     });
 });
 
-test("an emptied denylist is itself an error", async () => {
-    // A check with nothing to look for passes everything, which is
-    // indistinguishable from a check that works and worse than no check.
-    const { findLateFeatures } = await loadTarget();
+test("prose naming a feature and unrelated member owners are ordinary text and code", async () => {
+    const { checkFeatures } = await loadTarget();
 
-    assert.throws(() => findLateFeatures("const a = 1;", []), /no features left to reject/u);
-    assert.deepEqual(findLateFeatures("const a = 1;"), []);
+    assert.doesNotThrow(() => checkFeatures('const label = "Array.fromAsync(";\n// input.toSorted()\nhelpers.groupBy(items);', TARGET));
 });
 
 test("every listed feature names its version and an alternative", async () => {
@@ -118,7 +121,7 @@ test("the artifact is what is checked, not the sources it came from", async () =
     );
     await assert.rejects(
         () => checkLanguageTarget(() => Promise.resolve("class A { static { } }\n"), describe),
-        /static \{ requires Safari 16\.4/u,
+        /class static block requires Safari 16\.4/u,
         "ES2022 syntax the floor lacks, which the parse accepts"
     );
     await assert.rejects(

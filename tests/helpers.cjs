@@ -1,5 +1,7 @@
 "use strict";
 
+const { posix } = require("node:path");
+
 /*
  * A host for the portable core, over a filesystem described as data.
  *
@@ -13,6 +15,24 @@
 const NOTHING_SAVED = Object.freeze({ terminal: null, folder: null, link: null });
 const DEFAULTS = Object.freeze({ terminal: "terminal", folder: "ask", link: "ask" });
 
+function inspectItem(items, path) {
+    if (Object.hasOwn(items, path)) {
+        return items[path];
+    }
+
+    const directory = posix.dirname(path);
+    if (items[directory]?.kind === "directory") {
+        if (path.endsWith("/.")) {
+            return items[directory];
+        }
+        if (path.endsWith("/..")) {
+            return items[posix.dirname(directory)];
+        }
+    }
+
+    throw new Error(`No such item: ${path}`);
+}
+
 // The filesystem half: what an item is, and where a link or alias points.
 function filesystem(items, record) {
     return {
@@ -20,12 +40,7 @@ function filesystem(items, record) {
         isPackage: (path) => items[path]?.package === true,
         inspect(path) {
             record("inspect", path);
-
-            if (!Object.hasOwn(items, path)) {
-                throw new Error(`No such item: ${path}`);
-            }
-
-            return items[path];
+            return inspectItem(items, path);
         },
         directoryFacts(path) {
             record("directoryFacts", path);
@@ -108,6 +123,29 @@ function fixture(entries = {}, overrides = {}, saved = {}) {
     return io;
 }
 
+// A cycle can read a 33rd symbolic link to discover its type before refusing
+// to follow it. Failing the fixture at the next lookup gives a bounded check
+// of the documented traversal limit even when the walker is broken.
+function cyclicFixture(entries) {
+    const io = fixture(entries);
+    let remaining = 33;
+
+    function bounded(lookup, path) {
+        remaining -= 1;
+        if (remaining < 0) {
+            throw new Error("Link traversal queried the fixture after its lookup budget.");
+        }
+
+        return lookup(path);
+    }
+
+    return {
+        ...io,
+        readLink: (path) => bounded(io.readLink, path),
+        resolveAlias: (path) => bounded(io.resolveAlias, path)
+    };
+}
+
 // The host the workflow is given, every port answered by the fixture.
 function hostFor(io) {
     return {
@@ -130,4 +168,4 @@ function calls(io) {
     return io.events.map(([name, question]) => name === "ask" ? `ask:${question.id}` : name);
 }
 
-module.exports = { fixture, hostFor, calls, asked, NOTHING_SAVED, DEFAULTS };
+module.exports = { fixture, cyclicFixture, hostFor, calls, asked, NOTHING_SAVED, DEFAULTS };

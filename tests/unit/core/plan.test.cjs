@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { destination } = require("../../../src/core/plan.js");
-const { fixture, calls, asked, DEFAULTS } = require("../../helpers.cjs");
+const { fixture, cyclicFixture, calls, asked, DEFAULTS } = require("../../helpers.cjs");
 
 /*
  * Where the terminal app opens for a file or a folder: a file's own folder, and a
@@ -48,7 +48,7 @@ test("asked, the answer decides, and the question says the folder was selected",
 
     assert.equal(destination(selected("/work"), DEFAULTS, ...ports(io)), "/work");
     assert.deepEqual(asked(io, "folder")[0], {
-        id: "folder", params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}work\u{2069}", parent: "/" },
+        id: "folder", home: "/Users/test", params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}work\u{2069}", parent: "/" },
         answers: ["parent", "inside"], usual: "inside", previews: []
     });
 
@@ -288,7 +288,7 @@ test("a slashed chain of links is followed in order to the folder at its end", (
 });
 
 test("a slashed link in a cycle is refused as a cycle", () => {
-    const io = fixture({ "/w": directory, "/w/loop": { kind: "symlink", target: "/w/loop" } });
+    const io = cyclicFixture({ "/w": directory, "/w/loop": { kind: "symlink", target: "/w/loop" } });
 
     assert.throws(() => destination(selected("/w/loop", true), DEFAULTS, io, io), { kind: "tooManyLinks", params: { path: "/w/loop" } });
 });

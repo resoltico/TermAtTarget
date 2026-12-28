@@ -7,9 +7,8 @@ const path = require("node:path");
 const os = require("node:os");
 
 /*
- * Discovery decides what the gate is allowed to see. A file it misses is a
- * file with no size limit, no whitespace rules and no control-character
- * check — which is exactly how eslint.config.mjs once reached 173 lines.
+ * Discovery decides which files get syntax, whitespace and control-character
+ * checks. Root-level configuration and nested native fixtures are included.
  */
 const loadDiscovery = () => import("../../../tools/lint/discovery.mjs");
 const ROOT = path.resolve(__dirname, "../../..");
@@ -18,7 +17,7 @@ const SKIPPED = new Set(["node_modules", "dist", ".git", ".stryker-tmp", "report
 function everySourceFile(directory, found = []) {
     const entries = fs
         .readdirSync(path.join(ROOT, directory), { withFileTypes: true })
-        .filter((entry) => !SKIPPED.has(entry.name));
+        .filter((entry) => directory !== "." || !SKIPPED.has(entry.name));
 
     for (const entry of entries) {
         const relative = directory === "." ? entry.name : `${directory}/${entry.name}`;
@@ -82,22 +81,6 @@ test("the source-file test is anchored at the extension", async () => {
     }
 });
 
-test("the skip list covers every directory that is not ours, and no others", async () => {
-    const { isSkipped } = await loadDiscovery();
-
-    for (const name of ["node_modules", "dist", ".git", "reports", "artifacts", ".stryker-tmp"]) {
-        assert.equal(isSkipped(name), true, name);
-    }
-
-    assert.equal(isSkipped("src"), false);
-    assert.equal(isSkipped("tools"), false);
-    assert.equal(isSkipped("tests"), false);
-
-    // A skip entry for a directory nothing creates is not merely dead: if one
-    // ever appeared, real source inside it would leave the gate silently.
-    assert.equal(isSkipped("build"), false, "build/ is created by nothing here");
-});
-
 /*
  * The walk itself, driven against a fixture tree rather than observed passing
  * against a repository that already happens to be in order.
@@ -137,14 +120,31 @@ test("discovery order does not depend on how the directory reads back", async ()
     ]);
 });
 
-test("the walk skips what is not ours, at any depth", async () => {
+test("nested sources named after root outputs are still discovered", async () => {
     const { walk } = await loadDiscovery();
     const base = fixtureTree([
-        "here/node_modules/x.mjs",
-        "here/deep/deeper/y.cjs"
+        "dist/generated.js",
+        "here/deep/deeper/y.cjs",
+        "here/dist/implementation.js",
+        "here/artifacts/fixture.jxa"
     ]);
 
-    assert.deepEqual(await walk("here", base), ["here/deep/deeper/y.cjs"]);
+    assert.deepEqual(await walk("", base), [
+        "here/artifacts/fixture.jxa", "here/deep/deeper/y.cjs", "here/dist/implementation.js"
+    ]);
+});
+
+test("ESLint retains nested source even if the directory name matches a root output", async () => {
+    const { ESLint } = await import("eslint");
+    const eslint = new ESLint({ cwd: ROOT });
+
+    assert.deepEqual(await Promise.all([
+        eslint.isPathIgnored("dist/generated.js"),
+        eslint.isPathIgnored("node_modules/dependency/index.js"),
+        eslint.isPathIgnored("src/core/dist/implementation.js"),
+        eslint.isPathIgnored("tests/unit/node_modules/example.cjs"),
+        eslint.isPathIgnored("tests/integration/artifacts/fixture.jxa")
+    ]), [true, true, false, false, false]);
 });
 
 test("the root itself is a directory the walk can be asked for", async () => {

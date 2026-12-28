@@ -51,13 +51,30 @@ function enterComponent(state, part, io, budget) {
     state.resolved.push(part);
 }
 
+function searchAtDot(resolved, part, io) {
+    try {
+        io.inspect(`/${[...resolved, part].join("/")}`);
+    } catch (error) {
+        // The extra spelling can exceed the native pathname limit even when
+        // the kernel can follow a relative link from this physical directory.
+        if (!isFault(error) || error.kind !== "pathLengthExceeded" || !io.canEnter(`/${resolved.join("/")}`)) {
+            throw error;
+        }
+    }
+}
+
 function stepThrough(state, part, io, budget) {
-    if (part === "" || part === ".") {
+    if (part === "") {
         return;
     }
 
-    if (part === "..") {
-        state.resolved.pop();
+    if (part === "." || part === "..") {
+        // Looking up the literal component requires search on the directory
+        // where the walk stands, including when '..' would leave it.
+        searchAtDot(state.resolved, part, io);
+        if (part === "..") {
+            state.resolved.pop();
+        }
         return;
     }
 

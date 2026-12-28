@@ -67,11 +67,14 @@ function dialogsMode(host, readSelection, locale, base) {
     "use strict";
     const app = Application.currentApplication();
     app.includeStandardAdditions = true;
+    let displayed = 0;
     const timed = {
         displayDialog: function (text, options) {
+            displayed += 1;
             return app.displayDialog(text, Object.assign({}, options, { givingUpAfter: 1 }));
         },
         displayAlert: function (text, options) {
+            displayed += 1;
             return app.displayAlert(text, Object.assign({}, options, { givingUpAfter: 1 }));
         }
     };
@@ -80,15 +83,21 @@ function dialogsMode(host, readSelection, locale, base) {
         preferences: { load: function () { return { terminal: null, folder: null, link: null }; } }
     });
     const askInRun = function (input) { return __TermAtTarget.execute(readSelection(input), ports); };
-    const refusal = function (ask) {
-        try { ask(); } catch (error) { return error.kind || String(error.message); }
-        return null;
+    const outcome = function (show) {
+        const before = displayed;
+        let result = null;
+        try { show(); } catch (error) { result = error.kind || String(error.message); }
+        if (displayed !== before + 1) {
+            throw new Error("Expected exactly one Standard Additions dialog.");
+        }
+        return result;
     };
     return {
-        start: refusal(function () { askInRun([]); }),
-        folder: refusal(function () { askInRun([base + "/Demo.app"]); }),
-        link: refusal(function () { askInRun([base + "/relative-link"]); }),
-        alert: refusal(function () { __TermAtTarget.createFailureReport(timed, locale)(new Error("A failure, shown for a second.")); })
+        start: outcome(function () { askInRun([]); }),
+        folder: outcome(function () { askInRun([base + "/Demo.app"]); }),
+        link: outcome(function () { askInRun([base + "/relative-link"]); }),
+        group: outcome(function () { askInRun([base + "/file.txt", base + "/second.txt"]); }),
+        alert: outcome(function () { __TermAtTarget.createFailureReport(timed, locale)(new Error("A failure, shown for a second.")); })
     };
 }
 

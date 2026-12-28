@@ -24,37 +24,12 @@ test("finding no workflows is an error, not a pass", async () => {
     assert.doesNotThrow(() => assertWorkflowsFound(["quality.yml"]));
 });
 
-test("the probe asks actionlint itself, and asks it nothing else", async () => {
-    const { probeActionlint } = await load();
-    const calls = [];
-
-    probeActionlint((...args) => calls.push(args));
-    assert.deepEqual(calls, [["actionlint", ["--version"], { stdio: "ignore" }]]);
-});
-
-test("actionlint availability is reported either way", async () => {
-    const { hasActionlint } = await load();
-
-    assert.equal(hasActionlint(() => undefined), true);
-    assert.equal(hasActionlint(() => {
-        throw new Error("not installed");
-    }), false);
-});
-
-test("the check reports what it did, installed or not", async () => {
-    // The runner is injected rather than invoked: actionlint is not present
-    // on every machine that runs this gate, and a test that needs it would
-    // pass on a developer's Mac and fail on a Linux runner.
+test("the gate reports success after processing the repository workflows", async () => {
     const { checkWorkflows } = await load();
     const linted = [];
 
     assert.match(
-        await checkWorkflows({ available: false }),
-        /workflows \(actionlint not installed, skipped\)/u
-    );
-    assert.match(
         await checkWorkflows({
-            available: true,
             run: (files) => linted.push(...files)
         }),
         /workflows, actionlint passed/u
@@ -69,7 +44,6 @@ test("actionlint is given every workflow, by absolute path", async () => {
     const linted = [];
 
     await checkWorkflows({
-        available: true,
         files: ["quality.yml", "build.yml"],
         read: () => Promise.resolve(workflow(PINNED)),
         run: (files) => linted.push(...files)
@@ -97,11 +71,10 @@ test("only workflow files are selected, in a stable order", async () => {
 test("an empty workflow directory fails the check", async () => {
     const { checkWorkflows } = await load();
 
-    await assert.rejects(() => checkWorkflows({ available: false, files: [] }), /no workflows found/u);
-    assert.match(await checkWorkflows({ available: false, files: ["quality.yml"] }), /1 workflows/u);
+    await assert.rejects(() => checkWorkflows({ files: [] }), /no workflows found/u);
 });
 
-test("actionlint is invoked by name, with the workflows and inherited output", async () => {
+test("actionlint requires ShellCheck and runs it against workflow shells", async () => {
     // The default runner takes its exec so this can be asserted anywhere,
     // not only on a machine that has actionlint installed.
     const { runActionlint } = await load();
@@ -110,8 +83,30 @@ test("actionlint is invoked by name, with the workflows and inherited output", a
     runActionlint(["/a/quality.yml"], (...args) => calls.push(args));
 
     assert.deepEqual(calls, [
-        ["actionlint", ["/a/quality.yml"], { stdio: "inherit" }]
+        ["shellcheck", ["--version"], { stdio: "ignore" }],
+        ["actionlint", ["-shellcheck", "shellcheck", "/a/quality.yml"], { stdio: "inherit" }]
     ]);
+});
+
+test("missing workflow tools give installation guidance and existing failures still fail", async () => {
+    const { runActionlint } = await load();
+    const files = ["/a/workflow.yml"];
+    const absent = Object.assign(new Error("not installed"), { code: "ENOENT" });
+    const failed = new Error("invalid workflow");
+
+    for (const [missing, message] of [
+        ["shellcheck", /shellcheck is required.*CONTRIBUTING\.md/u],
+        ["actionlint", /actionlint is required.*CONTRIBUTING\.md/u]
+    ]) {
+        assert.throws(() => runActionlint(files, (tool) => {
+            if (tool === missing) {
+                throw absent;
+            }
+        }), message);
+    }
+    assert.throws(() => runActionlint(files, () => {
+        throw failed;
+    }), (error) => error === failed);
 });
 
 /*
@@ -187,7 +182,6 @@ test("the gate reads the workflows it was given", async () => {
 
     await assert.rejects(
         () => checkWorkflows({
-            available: false,
             files: ["bad.yml"],
             read: () => Promise.resolve(workflow("actions/checkout@v4"))
         }),
@@ -196,48 +190,35 @@ test("the gate reads the workflows it was given", async () => {
 
     assert.match(
         await checkWorkflows({
-            available: false,
             files: ["good.yml"],
-            read: () => Promise.resolve(workflow(PINNED))
+            read: () => Promise.resolve(`${workflow(PINNED)}  caller: {uses: ./.github/workflows/check.yml}\n`),
+            run: () => undefined
         }),
         /1 workflows/u
     );
 });
 
-test("whether actionlint runs is decided by asking, not by an option", async () => {
-    // `options.available ?? hasActionlint()` becoming `&&` would leave
-    // actionlint permanently skipped in production, where no option is
-    // passed — and the gate would still report success.
+test("the workflow gate rejects failure exemptions on jobs and steps", async () => {
     const { checkWorkflows } = await load();
-    const asked = [];
-    const result = await checkWorkflows({
-        files: ["good.yml"],
-        read: () => Promise.resolve(workflow(PINNED)),
-        probe: () => {
-            asked.push("probed");
+    const sources = [
+        "jobs: {source-quality: {continue-on-error: true, steps: [{run: npm run quality}]}}",
+        "jobs: {source-quality: {steps: [{run: npm run quality, continue-on-error: true}]}}"
+    ];
 
-            throw new Error("shellcheck-style absence");
-        }
-    });
-
-    assert.deepEqual(asked, ["probed"], "the probe must be consulted");
-    assert.match(result, /actionlint not installed, skipped/u);
+    await Promise.all(sources.map((source) => assert.rejects(() => checkWorkflows({
+        files: ["quality.yml"], read: () => Promise.resolve(source)
+    }), /quality\.yml: source-quality must not use continue-on-error/u)));
 });
 
-test("an explicit availability still overrides the probe", async () => {
+test("workflow gate propagates failures from actionlint", async () => {
     const { checkWorkflows } = await load();
+    const failed = new Error("invalid workflow");
 
-    assert.match(
-        await checkWorkflows({
-            available: false,
-            files: ["good.yml"],
-            read: () => Promise.resolve(workflow(PINNED)),
-            probe: () => {
-                throw new Error("must not be consulted");
-            }
-        }),
-        /not installed, skipped/u
-    );
+    await assert.rejects(() => checkWorkflows({
+        files: ["good.yml"], read: () => Promise.resolve(workflow(PINNED)), run: () => {
+            throw failed;
+        }
+    }), (error) => error === failed);
 });
 
 test("the commit pin must be the whole reference", async () => {
@@ -245,11 +226,4 @@ test("the commit pin must be the whole reference", async () => {
 
     assert.doesNotThrow(() => assertPinned("quality.yml", workflow(PINNED)));
     assert.throws(() => assertPinned("quality.yml", workflow(`${PINNED  }x`)), /must be pinned to a commit SHA/u);
-});
-
-test("the hosted portable gate requires actionlint", async () => {
-    const { checkWorkflows } = await load();
-    await assert.rejects(() => checkWorkflows({
-        available: false, required: true, files: ["quality.yml"], read: () => Promise.resolve(workflow(PINNED))
-    }), /actionlint is required/u);
 });

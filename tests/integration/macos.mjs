@@ -13,7 +13,7 @@ import { execFile, spawnSync, execFileSync } from "node:child_process";
 import { mkdtemp, writeFile, mkdir, rm, realpath } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { promisify } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { root, artifactName } from "../../tools/repository.mjs";
 import { readNativeInputs } from "./native-inputs.mjs";
 import { checkSelectionCwd, checkTerminals } from "./terminal-check.mjs";
@@ -22,6 +22,11 @@ import { throughShortcuts } from "./shortcuts/route.mjs";
 import { prepareFixtures, prepareChangedAliases, prepareUnreadableAlias, releaseFixtures, aliasToEjectedVolume, isAttached } from "./fixtures.mjs";
 import { completeHeadlessCases } from "./headless-cases.mjs";
 import { checkPresentation } from "./present-check.mjs";
+import { checkDialogs } from "./dialog-check.mjs";
+
+const { values: modes } = parseArgs({ options: {
+    dialogs: { type: "boolean" }, terminal: { type: "boolean" }, shortcuts: { type: "boolean" }
+} });
 
 if (process.platform !== "darwin") {
     console.error("Native macOS integration requires macOS, osascript and Foundation. Not executed; not a passing skip.");
@@ -29,7 +34,6 @@ if (process.platform !== "darwin") {
 }
 
 const invokeAsync = promisify(execFile);
-const flag = (name) => process.argv.includes(name);
 
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), "term-at-target-native-")));
 const script = path.join(temp, "native.jxa");
@@ -40,7 +44,7 @@ function invoke(mode, ...args) {
     const result = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", script, mode, temp, ...args], { encoding: "utf8", timeout: 60000 });
 
     if (result.error || result.status !== 0) {
-        throw new Error(`Native ${mode} failed: ${result.stderr}${result.stdout}`);
+        throw new Error(`Native ${mode} failed: ${result.stderr}${result.stdout}`, { cause: result.error });
     }
 
     return JSON.parse(result.stdout.trim());
@@ -50,26 +54,6 @@ async function invokeWriter(...args) {
     await invokeAsync("/usr/bin/osascript", ["-l", "JavaScript", script, "preferences", temp, ...args],
         { timeout: 60000 });
 }
-
-// Each question shown by Standard Additions as the artifact asks it.
-function dialogCheck() {
-    const shown = invoke("dialogs");
-
-    // A question that times out must refuse the answer; the alert asks nothing,
-    // so it must simply be shown and dismissed without complaint.
-    for (const [question, refusal] of Object.entries(shown)) {
-        const expected = question === "alert" ? null : "invalidAnswer";
-
-        if (refusal !== expected) {
-            throw new Error(`The ${question} dialog was not shown as asked: ${refusal}`);
-        }
-    }
-
-    console.log("PASS: every question and the failure alert shown by Standard Additions with the options the artifact passes.");
-
-    return shown;
-}
-
 
 try {
     await rm(reportPath, { force: true });
@@ -109,7 +93,7 @@ try {
     report.compiled = true;
     report.aliasVolumeStayedDetached = true;
     report.result = "passed";
-    report.scope = ["headless", ...["dialogs", "terminal", "shortcuts"].filter((mode) => flag(`--${mode}`))];
+    report.scope = ["headless", ...Object.keys(modes)];
     report.launcher = invoke("launch-evidence");
     if (report.launcher.terminalIdentity !== "verified" || !report.launcher.wrongIdentityRejected ||
         !report.launcher.absentApplication) {
@@ -119,15 +103,15 @@ try {
     report.preferences = checkPreferences(invoke);
     report.overlappingPreferences = await checkOverlappingPreferences(invoke, invokeWriter, temp);
 
-    if (flag("--dialogs")) {
-        report.dialogs = dialogCheck();
+    if (modes.dialogs) {
+        report.dialogs = checkDialogs(invoke);
     }
 
-    const terminals = flag("--terminal") ? await checkTerminals(invoke, temp) : null;
-    const selectionCwd = flag("--terminal") ? await checkSelectionCwd(invoke, temp) : null;
+    const terminals = modes.terminal ? await checkTerminals(invoke, temp) : null;
+    const selectionCwd = modes.terminal ? await checkSelectionCwd(invoke, temp) : null;
 
     // Shortcuts' own input delivery, through the harness shortcuts.
-    const shortcuts = flag("--shortcuts") ? await throughShortcuts(temp, production) : null;
+    const shortcuts = modes.shortcuts ? await throughShortcuts(temp, production) : null;
     await mkdir(path.join(root, "reports"), { recursive: true });
     await writeFile(reportPath,
         `${JSON.stringify({ ...report, terminals, selectionCwd, shortcuts }, null, 2)}\n`);

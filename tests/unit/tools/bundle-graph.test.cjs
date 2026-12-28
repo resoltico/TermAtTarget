@@ -17,7 +17,7 @@ const MODULES = ["src/core/paths.js", "src/core/plan.js", "src/core/outcomes.js"
 
 test("a local require resolves to the listed module it names, however it is quoted", async () => {
     const { dependencies } = await load();
-    const source = "const a = require(\"../core/paths.js\");\nconst b = require( './bridge.js' );";
+    const source = "const a = require(/* the portable core */ \"../core/paths.js\");\nconst b = require( './bridge.js' );";
 
     assert.deepEqual(dependencies(source, "src/runtime/links.js", MODULES), {
         "../core/paths.js": "src/core/paths.js",
@@ -39,13 +39,13 @@ test("nothing is embedded: a specifier that is not a relative path is refused, e
 test("a module that requires nothing has no dependencies", async () => {
     const { dependencies } = await load();
 
-    assert.deepEqual(dependencies("\"use strict\";\n", "src/core/outcomes.js", MODULES), {});
+    assert.deepEqual(dependencies('const label = "require(config)"; // require an answer\n', "src/core/outcomes.js", MODULES), {});
 });
 
 test("a require that is not a literal string is refused", async () => {
     const { dependencies } = await load();
 
-    for (const source of ["require(name)", "require(`./a.js`)", "require (\"./paths.js\" + x)"]) {
+    for (const source of ["require(name)", "require(`./a.js`)", "require (\"./paths.js\" + x)", "import('./paths.js')"]) {
         assert.throws(
             () => dependencies(source, "src/core/plan.js", MODULES),
             /^Error: Only literal local module imports are allowed: src\/core\/plan\.js$/u,
