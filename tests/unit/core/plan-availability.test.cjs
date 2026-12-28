@@ -32,7 +32,7 @@ test("a folder question selects inside when the parent is unreadable", () => {
 
 test("a folder with no usable answer is refused before asking", () => {
     const path = "/work/$parent/child";
-    const io = fixture({ [path]: directory });
+    const io = fixture({ "/work/$parent": directory, [path]: directory });
 
     assert.throws(() => destination(selected(path), { ...DEFAULTS, terminal: "kitty" }, ...ports(io)),
         { kind: "terminalReadsVariables", params: { terminal: "kitty", path } });

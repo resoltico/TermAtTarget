@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createFailureReport } = require("../../../src/runtime/failure-report.js");
 const { failureReport: renderReport } = require("../../../src/core/failure-report.js");
-const { refuse, fault } = require("../../../src/core/outcomes.js");
+const { refuse, fault, cancelled } = require("../../../src/core/outcomes.js");
 
 const failureReport = (error) => renderReport("en", error);
 const GENERAL = "Term At Target couldn't finish";
@@ -22,7 +22,7 @@ function reported(error) {
 
 test("a refusal is headed by its own summary", () => {
     assert.deepEqual(reported(refuse("multipleSelection")),
-        [["Select one item at a time", "Term At Target opens one selected item at a time. Select one file or folder and run it again."]]);
+        [["Select files in one folder", "Select ordinary files with the same containing folder, or select one item."]]);
 });
 
 test("other failures are headed by the general summary", () => {
@@ -70,18 +70,14 @@ test("native faults keep their specific operation and present path text safely",
         { heading: GENERAL, message: "macOS couldn't inspect /\u{2068}x\u{2069}.\n\nmacOS did not provide further details." });
 });
 
-test("a pending launch reports deadline, lost observation, and cleanup separately", () => {
-    const params = { terminal: "iterm2", path: "/work", seconds: 10, cause: null, stopped: true, pid: 12, cleanup: [] };
-    const message = (changes) => failureReport(refuse("launchUnconfirmed", { ...params, ...changes })).message;
-    const start = "iTerm2 was asked to open /\u{2068}work\u{2069}";
-    const deadline = "but hadn't confirmed after 10 seconds.";
-    const warning = "The window may still appear. Check before running Term At Target again.";
+test("an unconfirmed launch warns that a terminal may still appear", () => {
+    const params = { terminal: "iterm2", path: "/work", seconds: 10 };
+    const message = (reason) => failureReport(refuse("launchUnconfirmed", { ...params, reason })).message;
 
-    assert.equal(message({}), `${start} ${deadline} ${warning}`);
-    assert.equal(message({ stopped: false }), `${start} ${deadline} ${warning} The open command (process 12) was told to stop, but may still be running.`);
-    assert.equal(message({ stopped: false, pid: null, cause: { failure: new Error("Lost.") }, cleanup: [new Error("Gone.")] }),
-        `${start}. ${warning} The open command's status couldn't be read. \u{2068}Lost.\u{2069} The open command was told to stop, but may still be running. ` +
-        "Stopping the open command also failed. \u{2068}Gone.\u{2069}");
+    assert.match(message("timeout"), /hadn't confirmed .* after 10 seconds/u);
+    assert.match(message("completion"), /couldn't confirm/u);
+    assert.match(message("timeout"), /The window may still appear. Check before running/u);
+    assert.match(message("completion"), /The window may still appear. Check before running/u);
 });
 
 test("missing-file recovery identifies the item and only the link target differs", () => {
@@ -102,9 +98,10 @@ test("missing-file recovery identifies the item and only the link target differs
     }
 });
 
-test("signal reports identify the signal number", () => {
-    const report = failureReport(refuse("launchFailed", { terminal: "terminal", path: "/work", termination: "signal", code: 11 }));
-    assert.match(report.message, /The open command was stopped by signal 11\./u);
+test("AppKit failures identify the native status and terminal permission remedy", () => {
+    const report = failureReport(refuse("launchFailed", { terminal: "terminal", path: "/work", domain: "NSCocoaErrorDomain", code: 260 }));
+    assert.match(report.message, /NSCocoaErrorDomain\u{2069} 260/u);
+    assert.match(report.message, /check Terminal's access in Files & Folders/u);
 });
 
 test("an inaccessible location suggests checking permissions and Shortcuts access", () => {
@@ -113,4 +110,56 @@ test("an inaccessible location suggests checking permissions and Shortcuts acces
         message: "macOS denied access to /\u{2068}work\u{2069}. " +
             "Check its permissions in Finder's Get Info window, or choose another item. If it's in a folder macOS protects, such as Desktop or Documents, also check the access Shortcuts has been given."
     });
+});
+
+function actions(answer, { openSettings, copyDiagnostics, error }) {
+    const seen = [];
+    const app = {
+        displayAlert(heading, options) {
+            seen.push({ heading, options });
+            if (options.buttons.includes("Close")) {
+                if (typeof answer === "number") {
+                    throw Object.assign(new Error("Cancelled."), { errorNumber: answer });
+                }
+                return { buttonReturned: answer };
+            }
+            return undefined;
+        }
+    };
+    createFailureReport(app, "en", { build: "4.0.0", openSettings, copyDiagnostics })(error);
+    return seen;
+}
+
+test("setup refusal opens Settings directly only when chosen", () => {
+    const error = refuse("terminalUnverified", { terminal: "terminal", appPath: "/Applications/Terminal.app" });
+    const picked = [];
+    const options = { error, openSettings: () => picked.push("settings"), copyDiagnostics: (value) => picked.push(value) };
+    const sent = actions("Settings…", options);
+
+    assert.deepEqual(sent[0].options.buttons, ["Settings…", "Copy Diagnostics…", "Close"]);
+    assert.equal(sent[0].options.defaultButton, "Close");
+    assert.match(sent[0].options.message, /Term At Target · 4.0.0/u);
+    assert.deepEqual(picked, ["settings"]);
+});
+
+test("dismissal performs no action and copying receives the current failure", () => {
+    const error = refuse("terminalMissing", { terminal: "terminal" });
+    const picked = [];
+    const options = { error, copyDiagnostics: (value) => picked.push(value) };
+
+    actions("Close", options);
+    actions(-128, options);
+    actions("Copy Diagnostics…", options);
+    assert.deepEqual(picked, [error]);
+    assert.throws(() => actions("unknown", options), { kind: "invalidAnswer" });
+});
+
+test("ordinary refusals offer diagnostics only and recovery errors stay visible", () => {
+    const error = refuse("pathRelative");
+    const sent = actions("Copy Diagnostics…", { error, openSettings: assert.fail,
+        copyDiagnostics() { throw fault("clipboardUnavailable", {}); } });
+
+    assert.deepEqual(sent[0].options.buttons, ["Copy Diagnostics…", "Close"]);
+    assert.match(sent[1].options.message, /couldn't copy diagnostics/u);
+    assert.equal(actions("Copy Diagnostics…", { error, copyDiagnostics() { throw cancelled(); } }).length, 1);
 });

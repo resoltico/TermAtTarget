@@ -132,7 +132,9 @@ export async function renderRelease(base = root, { releaseTag } = { releaseTag: 
 
     assertBundled(modules, bundled.inputs);
 
-    return `${headerFor(meta, identity)}${bundled.code}function run(input, parameters) {\n    return ${GLOBAL}.run(input);\n}\n`;
+    const payload = digestOf(bundled.code).slice(0, SHORT_REVISION_LENGTH);
+    const label = `${identity.version} (payload ${payload})`;
+    return `${headerFor(meta, identity)}${bundled.code}function run(input, parameters) {\n    return ${GLOBAL}.run(input, ${JSON.stringify(label)});\n}\n`;
 }
 
 export function renderManifest(artifact) {

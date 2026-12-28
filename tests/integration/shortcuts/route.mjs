@@ -43,12 +43,11 @@ async function fixtures(temp) {
 
     await mkdir(folder, { recursive: true });
     await writeFile(file, "fixture\n");
-    await writeFile(path.join(base, "second.txt"), "fixture\n");
     execFileSync("/usr/bin/osascript", ["-e", `tell application "Finder" to make new alias file at ` +
         `(POSIX file ${JSON.stringify(base)} as alias) to (POSIX file ${JSON.stringify(folder)} as alias) ` +
         "with properties {name:\"folder alias\"}"]);
 
-    return { base, folder, file, alias: path.join(base, "folder alias"), second: path.join(base, "second.txt") };
+    return { base, folder, file, alias: path.join(base, "folder alias") };
 }
 
 async function eachRoute(at) {
@@ -59,9 +58,9 @@ async function eachRoute(at) {
             file: await opensAt(route, [at.file], at.base),
             folder: await opensAt(route, [at.folder], at.folder),
             alias: await opensAt(route, [at.alias], at.folder),
-            twoFiles: await refused(route, [at.file, at.second])
+            mixedSelection: await refused(route, [at.file, at.folder])
         };
-        console.log(`PASS: through Shortcuts (${route}): a file, a folder and an alias open where they should; two files are refused.`);
+        console.log(`PASS: through Shortcuts (${route}): a file, a folder and an alias open where they should; a mixed file and folder selection is refused.`);
     }
 
     return evidence;

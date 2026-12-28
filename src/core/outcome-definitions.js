@@ -16,23 +16,13 @@ function nativeBody(view, { operation, path, domain, code, description }) {
     return `${message}\n\n${detail}`;
 }
 
-function launchPending(view, { terminal, path, seconds, cause, stopped, pid, cleanup }) {
-    const { say, externalDetail } = view;
+function launchPending(view, { terminal, path, seconds, reason }) {
+    const { say } = view;
     const location = showLocation({ terminal, path }, view);
-    const opening = cause === null
+    const opening = reason === "timeout"
         ? say("launchUnconfirmed.deadline", { ...location, seconds })
         : say("launchUnconfirmed.message", location);
-    const sentences = [opening, say("launchUnconfirmed.warning")];
-
-    if (cause !== null) {
-        sentences.push(say("launchUnconfirmed.lost", { cause: externalDetail(cause.failure) }));
-    }
-    if (!stopped) {
-        sentences.push(pid === null ? say("launchUnconfirmed.unstopped") : say("launchUnconfirmed.pid", { pid }));
-    }
-
-    return [...sentences, ...cleanup.map((failure) =>
-        say("launchUnconfirmed.cleanup", { detail: externalDetail(failure) }))].join(" ");
+    return [opening, say("launchUnconfirmed.warning")].join(" ");
 }
 
 const message = (id, values) => values === undefined
@@ -87,6 +77,10 @@ const OUTCOMES = Object.freeze({
     noTerminalInstalled: simpleRefusal("noTerminalInstalled"),
     terminalMissing: refusal(["terminal"], message("terminalMissing.summary", showTerminal),
         message("terminalMissing.message", showTerminal), changeSettings),
+    terminalUnverified: refusal(["terminal", "appPath"], message("terminalUnverified.summary", showTerminal),
+        message("terminalUnverified.message", ({ terminal, appPath }, view) => ({
+            ...showTerminal({ terminal }), appPath: view.path(appPath)
+        })), changeSettings),
     terminalReadsVariables: refusal(["terminal", "path"],
         message("terminalReadsVariables.summary", showTerminal), message("terminalReadsVariables.message", showLocation),
         changeSettings),
@@ -107,11 +101,15 @@ const OUTCOMES = Object.freeze({
         message("locationUnreadable.summary"), message("locationUnreadable.message", showPath), message("locationUnreadable.permissions")),
     aliasTargetNotLocal: pathRefusal("aliasTargetNotLocal"),
     destinationGone: pathRefusal("destinationGone"),
+    destinationChanged: pathRefusal("destinationChanged"),
+    destinationIdentityUnavailable: pathRefusal("destinationIdentityUnavailable"),
     destinationNotEnterable: pathRefusal("destinationNotEnterable"),
-    launchUnconfirmed: refusal(["terminal", "path", "seconds", "cause", "stopped", "pid", "cleanup"],
+    launchUnconfirmed: refusal(["terminal", "path", "seconds", "reason"],
         message("launchUnconfirmed.summary"), launchPending),
-    launchFailed: refusal(["terminal", "path", "termination", "code"], message("launchFailed.summary", showTerminal),
-        (view, params) => view.say(`launchFailed.${params.termination}`, { ...showLocation(params, view), code: params.code })),
+    launchFailed: refusal(["terminal", "path", "domain", "code"], message("launchFailed.summary", showTerminal),
+        (view, params) => view.say("launchFailed.message", {
+            ...showLocation(params, view), domain: view.name(params.domain), code: params.code
+        })),
     invalidAnswer: fault(["question"], message("invalidAnswer.message")),
     tooManyAnswers: fault(["question"], message("tooManyAnswers.message")),
     duplicateLabels: fault([], message("duplicateLabels.message")),
@@ -124,6 +122,7 @@ const OUTCOMES = Object.freeze({
     fileMissing: fault(NATIVE_DETAILS, nativeBody),
     aliasUnresolved: fault(NATIVE_DETAILS, nativeBody),
     preferencesUnavailable: fault(["domain"], message("preferencesUnavailable.message", ({ domain }) => ({ domain }))),
+    clipboardUnavailable: fault([], message("clipboardUnavailable.message")),
     missingFileType: fault(["path"], message("missingFileType.message", showPath)),
     missingResourceValue: fault(["path"], message("missingResourceValue.message", showPath)),
     shortcutsInput: fault([], message("shortcutsInput.message"))

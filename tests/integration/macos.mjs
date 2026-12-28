@@ -20,7 +20,6 @@ import { checkSelectionCwd, checkTerminals } from "./terminal-check.mjs";
 import { checkOverlappingPreferences, checkPreferences } from "./preferences-check.mjs";
 import { throughShortcuts } from "./shortcuts/route.mjs";
 import { prepareFixtures, prepareChangedAliases, prepareUnreadableAlias, releaseFixtures, aliasToEjectedVolume, isAttached } from "./fixtures.mjs";
-import { checkSupervisor } from "./supervisor.mjs";
 import { completeHeadlessCases, NATIVE_FIXTURES } from "./headless-cases.mjs";
 import { checkPresentation } from "./present-check.mjs";
 
@@ -113,7 +112,11 @@ try {
     report.aliasVolumeStayedDetached = true;
     report.result = "passed";
     report.scope = ["headless", ...["dialogs", "terminal", "shortcuts"].filter((mode) => flag(`--${mode}`))];
-    report.supervisor = checkSupervisor(invoke, execFileSync);
+    report.launcher = invoke("launch-evidence");
+    if (report.launcher.terminalIdentity !== "verified" || !report.launcher.wrongIdentityRejected ||
+        !report.launcher.absentApplication) {
+        throw new Error(`Native launcher evidence failed: ${JSON.stringify(report.launcher)}.`);
+    }
     report.presentation = checkPresentation(invoke);
     report.preferences = checkPreferences(invoke);
     report.overlappingPreferences = await checkOverlappingPreferences(invoke, invokeWriter, temp);

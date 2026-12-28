@@ -1,6 +1,6 @@
 /*
  * The test gives its refusal a unique title. System Events must see that
- * title and the expected message on the same window before pressing OK.
+ * title and the expected message on the same window before pressing the alert dismiss button.
  */
 import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -26,8 +26,8 @@ on run argv
             repeat with w in (every window of p)
                 try
                     set texts to value of every static text of w
-                    if my isQAAlert(texts, item 1 of argv, item 2 of argv) and (exists button "OK" of w) then
-                        click button "OK" of w
+                    if my isQAAlert(texts, item 1 of argv, item 2 of argv) and (exists button (item 3 of argv) of w) then
+                        click button (item 3 of argv) of w
                         return item 2 of argv
                     end if
                 end try
@@ -37,11 +37,11 @@ on run argv
     return ""
 end run`;
 
-export async function dismissAlert({ title, message }, timeoutMs, signal) {
+export async function dismissAlert({ title, message, button }, timeoutMs, signal) {
     const deadline = performance.now() + timeoutMs;
 
     while (!signal.aborted && performance.now() < deadline) {
-        const { stdout } = await execute("/usr/bin/osascript", ["-e", DISMISS_MATCH, title, message],
+        const { stdout } = await execute("/usr/bin/osascript", ["-e", DISMISS_MATCH, title, message, button],
             { signal, timeout: PROBE_TIMEOUT });
 
         if (stdout.trim() !== "") {
@@ -104,10 +104,10 @@ export async function observeRefusal(child, probe) {
 
 export function checkAlertMatching() {
     const expect = `on run argv
-    set titleText to "Select one item at a time (QA current)"
+    set titleText to "Select files in one folder (QA current)"
     set messageText to "Expected refusal"
     if my isQAAlert({"Unrelated title", messageText}, titleText, messageText) then error "Unrelated alert matched"
-    if my isQAAlert({"Select one item at a time (QA earlier)", messageText}, titleText, messageText) then error "Previous run matched"
+    if my isQAAlert({"Select files in one folder (QA earlier)", messageText}, titleText, messageText) then error "Previous run matched"
     if my isQAAlert({titleText, "Wrong message"}, titleText, messageText) then error "Wrong body matched"
     if not my isQAAlert({messageText, titleText}, titleText, messageText) then error "Expected refusal did not match"
 end run`;

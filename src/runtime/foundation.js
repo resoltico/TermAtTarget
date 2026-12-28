@@ -1,6 +1,6 @@
 "use strict";
 
-const { inspect, isPackage } = require("./attributes.js");
+const { inspect, directoryFacts, isPackage } = require("./attributes.js");
 const { resolveAlias, readLink, canEnter, canRead } = require("./links.js");
 
 /*
@@ -11,6 +11,7 @@ const { resolveAlias, readLink, canEnter, canRead } = require("./links.js");
 function createFoundation(bridge) {
     return {
         inspect: (path) => inspect(bridge, path),
+        directoryFacts: (path) => directoryFacts(bridge, path),
         isPackage: (path) => isPackage(bridge, path),
         resolveAlias: (path) => resolveAlias(bridge, path),
         readLink: (path) => readLink(bridge, path),

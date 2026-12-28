@@ -32,9 +32,7 @@ function namespace(seen) {
             }
         },
         NSURL: { fileURLWithPath: (location) => ({ path: location }) },
-        NSFileHandle: { fileHandleWithNullDevice: "null-device" },
-        // A launch macOS refuses, with nothing said about why.
-        NSTask: { alloc: { init: { launchAndReturnError: () => false } } },
+        NSWorkspace: { sharedWorkspace: { URLForApplicationWithBundleIdentifier: () => null } },
         // Preferences with nothing saved, each domain read remembered by name.
         NSUserDefaults: {
             standardUserDefaults: {

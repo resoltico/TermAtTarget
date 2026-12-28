@@ -52,16 +52,24 @@ async function readJson(read, relative) {
     return JSON.parse(await read(relative));
 }
 
-export async function checkVersion(read = readFromDisk) {
+function latestEntry(changelog) {
+    return extract(changelog, /^## \[(?<value>\d+\.\d+\.\d+)\]/mu, "CHANGELOG.md (newest entry)");
+}
+
+const UNRELEASED_CHANGES = /^## \[Unreleased\]\n(?:\n|### [^\n]+\n)*- \S/mu;
+
+export async function checkVersion(read, changelog) {
     const packageJson = await readJson(read, "package.json");
     const lock = await readJson(read, "package-lock.json");
+    const notes = changelog ?? await read("CHANGELOG.md");
+    const dated = UNRELEASED_CHANGES.test(notes) ? [] : [latestEntry(notes)];
 
     return assertAll("versions", [
         ["package.json", packageJson.version],
         ["package-lock.json", lock.version],
         ["package-lock.json (root package)", lock.packages[""].version],
         extract(await read("INSTALL.txt"), /TERM AT TARGET (?<value>\d+\.\d+\.\d+)/u, "INSTALL.txt"),
-        extract(await read("CHANGELOG.md"), /^## \[(?<value>\d+\.\d+\.\d+)\]/mu, "CHANGELOG.md (newest entry)")
+        ...dated
     ]);
 }
 
@@ -149,7 +157,8 @@ export async function checkRepositoryUrl(read = readFromDisk) {
 }
 
 export async function checkConsistency(read = readFromDisk) {
-    const version = await checkVersion(read);
+    const changelog = await read("CHANGELOG.md");
+    const version = await checkVersion(read, changelog);
     const name = await checkPackageName(read);
     const node = await checkNodeVersion(read);
     const npm = await checkNpmVersion(read);
@@ -157,8 +166,8 @@ export async function checkConsistency(read = readFromDisk) {
     const url = await checkRepositoryUrl(read);
 
     await checkLockedEngines(read);
-    // The version the files agree on has release notes, dated, to publish.
-    extractNotes(await read("CHANGELOG.md"), version);
+    // Candidate work can still be Unreleased. Publication checks its actual tag.
+    extractNotes(changelog, latestEntry(changelog)[1]);
 
     return `${name} ${version}, node ${node}, npm ${npm}, ES${language}, ${url}`;
 }

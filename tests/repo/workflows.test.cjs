@@ -90,14 +90,14 @@ function requireNativeQualification(release) {
     const publish = job(release, "publish");
 
     assert.match(publish, /needs: \[source-quality, qualify, reproduce\]/u, "native success is required");
-    assert.doesNotMatch(publish, /^ {4}if:/mu, "publish uses the default dependency success condition");
+    assert.match(publish, /^ {4}if: inputs\.publish$/mu, "publish requires the explicit input and dependency success");
     assert.match(publish, /node tools\/verify-native\.mjs/u, "an absent report blocks publish");
 }
 
 test("reject release workflows that could publish after missing, failed or cancelled native qualification", async () => {
     const release = await read("release.yml");
     const needs = "    needs: [source-quality, qualify, reproduce]";
-    const bypass = release.replace(needs, `${needs}\n    if: always()`);
+    const bypass = release.replace("if: inputs.publish", "if: always()");
     const omittedJob = release.replace(needs, "    needs: [source-quality, reproduce]");
     const omittedReport = release.replace(/^ {10}node tools\/verify-native.mjs .*$/mu, "");
 
@@ -105,6 +105,28 @@ test("reject release workflows that could publish after missing, failed or cance
     assert.throws(() => requireNativeQualification(bypass), /dependency success/u);
     assert.throws(() => requireNativeQualification(omittedJob), /native success is required/u);
     assert.throws(() => requireNativeQualification(omittedReport), /absent report/u);
+});
+
+function requireFinderQualification(release) {
+    const publish = job(release, "publish");
+    const verify = publish.indexOf("node tools/verify-finder.mjs");
+    const attest = publish.indexOf("actions/attest@");
+
+    assert.match(release, /^on:\n {2}workflow_dispatch:/mu, "release must require manual dispatch");
+    assert.doesNotMatch(release, /^ {2}push:/mu, "pushing a tag must not publish");
+    assert.match(publish, /test "\$GITHUB_REF" = "refs\/tags\/\$TERM_AT_TARGET_RELEASE_TAG"/u, "only the release tag can publish");
+    assert.ok(verify >= 0 && attest > verify, "verify the Finder acceptance before attestation");
+    assert.match(publish, /gh release create[\s\S]+release-files\/reports\/finder-acceptance\.json/u,
+        "publish the separate human acceptance record");
+}
+
+test("publication uses the matching tag and requires logged-in Finder acceptance", async () => {
+    const release = await read("release.yml");
+
+    requireFinderQualification(release);
+    assert.throws(() => requireFinderQualification(release.replace("node tools/verify-finder.mjs", "true")), /Finder acceptance/u);
+    assert.throws(() => requireFinderQualification(release.replace('test "$GITHUB_REF"', 'test "$GITHUB_REF_NAME"')), /release tag/u);
+    assert.throws(() => requireFinderQualification(release.replace("  workflow_dispatch:", "  push:")), /manual dispatch/u);
 });
 
 test("publication waits for qualification, verifies what it publishes, and writes its own notes", async () => {
@@ -149,15 +171,15 @@ test("the larger fuzz campaign runs for scheduled and manual Quality jobs", asyn
     assert.match(portable, /if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\s+run: npm run test:fuzz/u);
 });
 
-const TAG_PIN = `TERM_AT_TARGET_RELEASE_TAG: \${{ github.ref_name }}`;
+const TAG_PIN = `TERM_AT_TARGET_RELEASE_TAG: \${{ inputs.release_tag }}`;
 
-test("the release derives one workflow-wide identity from the tag ref", async () => {
+test("candidate and release builds derive one workflow-wide identity from the same input", async () => {
     const { assertReleaseIdentity } = await import("../../tools/lint/workflow-rules.mjs");
     const release = await read("release.yml");
 
     assert.doesNotThrow(() => assertReleaseIdentity(release));
     assert.throws(() => assertReleaseIdentity(release.replace(TAG_PIN, "UNUSED: value")), /must set TERM_AT_TARGET_RELEASE_TAG/u);
-    assert.throws(() => assertReleaseIdentity(release.replace(TAG_PIN, TAG_PIN.replace("github.ref_name", "github.sha"))),
+    assert.throws(() => assertReleaseIdentity(release.replace(TAG_PIN, TAG_PIN.replace("inputs.release_tag", "github.ref_name"))),
         /must set TERM_AT_TARGET_RELEASE_TAG/u);
     assert.doesNotThrow(() => assertReleaseIdentity(`env: { ${TAG_PIN.replace(": ", ': "')}"}\njobs: {delegate: {uses: ./.github/workflows/build.yml}}`));
 });

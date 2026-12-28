@@ -27,7 +27,7 @@ import { deliberateExceptions, tunedRules } from "./tools/eslint/rules.mjs";
  */
 const JXA_ECMA_VERSION = 2022;
 const bundledGlobals = { ...commonjsGlobals, __dirname: "off", __filename: "off" };
-const nativeModes = ["superviseMode", "terminalMode", "dialogsMode", "preferencesMode", "presentMode"];
+const nativeModes = ["launchEvidence", "terminalMode", "runningTerminals", "dialogsMode", "preferencesMode", "presentMode"];
 
 export default [
     {
@@ -70,6 +70,13 @@ export default [
         }
     },
 
+    {
+        files: ["src/runtime/terminal-signing.js"],
+        rules: { "new-cap": ["error", { capIsNewExceptions: [
+            "CFRelease", "SecStaticCodeCreateWithPath", "SecStaticCodeCheckValidity",
+            "SecCodeCopyGuestWithAttributes", "SecCodeCheckValidity", "SecRequirementCreateWithString"
+        ] }] }
+    },
     {
         /*
          * Foundation's option sets are bit masks -- the alias-resolution

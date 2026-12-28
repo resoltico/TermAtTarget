@@ -1,6 +1,6 @@
 "use strict";
 
-const { presentLocation } = require("./present.js");
+const { presentLocation, presentPath } = require("./present.js");
 const { refusalBody } = require("./failure-report.js");
 const { fault } = require("./outcomes.js");
 const { render } = require("./messages.js");
@@ -43,6 +43,15 @@ function linkQuestion(path, via, terminal, files) {
     };
 }
 
+function groupQuestion(path, terminal) {
+    return {
+        id: "group",
+        params: { terminal, path: presentPath(path) },
+        answers: ["open"],
+        usual: "open"
+    };
+}
+
 const TEXT = {
     start(locale, { reason, terminal }) {
         return render(locale, `start.${reason}`, reason === SETUP.UNRECOGNISED ? {} : { terminal });
@@ -58,6 +67,9 @@ const TEXT = {
         const id = omission ? `link.${via}.followOnly` : `link.${via}`;
 
         return render(locale, id, { terminal, name, parent });
+    },
+    group(locale, params) {
+        return render(locale, "group.question", params);
     }
 };
 
@@ -72,18 +84,24 @@ function askAnswer(question, ask) {
 }
 
 function questionText(question, locale) {
-    const { omission } = question;
-    const prompt = TEXT[question.id](locale, question.params, omission);
+    const { omission, previews = [] } = question;
+    const paragraphs = [TEXT[question.id](locale, question.params, omission)];
+    for (const { answer, path } of previews) {
+        paragraphs.push(render(locale, "question.destination", {
+            action: answerLabel(locale, answer, question.params.via), path: presentPath(path)
+        }));
+    }
 
     if (omission === undefined) {
-        return prompt;
+        return paragraphs.join("\n\n");
     }
 
     const note = render(locale, "question.unavailable", {
         action: answerLabel(locale, omission.answer, question.params.via)
     });
 
-    return `${prompt}\n\n${note} ${refusalBody(locale, omission.failure)}`;
+    paragraphs.push(`${note} ${refusalBody(locale, omission.failure)}`);
+    return paragraphs.join("\n\n");
 }
 
-module.exports = { startQuestion, folderQuestion, linkQuestion, askAnswer, questionText };
+module.exports = { startQuestion, folderQuestion, linkQuestion, groupQuestion, askAnswer, questionText };

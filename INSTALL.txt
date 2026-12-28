@@ -1,64 +1,102 @@
-TERM AT TARGET 3.1.0 — SHORTCUTS INSTALLATION
+TERM AT TARGET 4.0.0 — SHORTCUTS INSTALLATION
 
 Source, releases and build attestation:
 
     https://github.com/resoltico/TermAtTarget
 
-Download Term-At-Target.jxa and SHA256SUMS from the same release. To build
-from source, see CONTRIBUTING.md in the source repository.
+Download Term-At-Target.jxa from GitHub Releases and paste the script into
+a local Shortcuts Quick Action. Installation has no Apple Account or iCloud
+prerequisite. For optional verification, also download SHA256SUMS from the
+same release. To build from source, see CONTRIBUTING.md in the source
+repository.
 
-Verifying what you downloaded
-=============================
+Optional download verification
+==============================
 
-The release files have GitHub build attestations. With the GitHub CLI
-installed and authenticated, verify the script and manifest from the
-folder where you saved both files, then check the script's checksum:
+From the folder where you saved both files, check the script against the
+release manifest:
+
+    shasum --check SHA256SUMS
+
+With the GitHub CLI installed and authenticated, verify the origin of
+both files:
 
     gh attestation verify "Term-At-Target.jxa" \
         --repo resoltico/TermAtTarget
     gh attestation verify "SHA256SUMS" \
         --repo resoltico/TermAtTarget
-    shasum --check SHA256SUMS
+
+These commands verify the downloaded files. The build identifier in
+Settings helps identify the code you pasted.
 
 Requirements
 ============
 
-The script targets macOS 12.3 or later and uses the Shortcuts and Terminal
-apps supplied with macOS. The release's native-macos.json identifies the
-macOS build, architecture and checks used to qualify the attached script.
+The script uses the Shortcuts and Terminal apps supplied with macOS. The
+language and API target is macOS 12.3. Check native-macos.json for hosted
+macOS 15 Apple silicon results and finder-acceptance.json for the actual
+logged-in macOS build, architecture and terminal versions tested for the
+release. Each third-party terminal has its own macOS requirements.
 
 Install the Quick Action
 ========================
 
-1. Open Shortcuts and create a new shortcut named Term At Target.
-2. In Details, enable Use as Quick Action and Finder.
-3. Configure the shortcut to receive Files and Folders from Finder. Set
+1. In Shortcuts, choose Settings > Advanced > Allow Running Scripts.
+2. Create a shortcut named Term At Target. If Shortcuts shows a description
+   prompt, click Edit in the toolbar to open the manual editor. In Details,
+   enable Use as Quick Action and turn on Finder.
+3. Configure the shortcut to receive only Files and Folders from Finder.
+   In the input type picker, use Deselect All to clear any preselected
+   types, then select Files and Folders. If the picker shows Select All
+   instead, select it and reopen the picker to reach Deselect All. Set
    If there's no input to Continue so a run without input shows the start menu.
 4. Add Run JavaScript for Mac Automation. Do not use Run AppleScript or the
    similarly named JavaScript-on-Web-Page action.
 5. Delete the example code. Paste all of Term-At-Target.jxa into the action.
-6. Set the input to Shortcut Input. Leave this as the only action. Querying
-   Finder from inside the shortcut can bypass the start prompt. Copying or
+6. In the action's Input control, choose Shortcut Input. Leave this as the
+   only action. Querying Finder can bypass the start prompt. Copying or
    converting the input can change its path or resolve an alias.
 7. Control-click one item in Finder and choose Quick Actions > Term At Target.
    If it is missing, look for the shortcut in the Finder extensions settings.
    To run with keys, use Add Keyboard Shortcut in the shortcut's Details.
+   Leave Services Menu enabled if you use that binding.
 8. Test a regular file, a folder and a Finder alias whose location differs
    from its target. In the opened shell, use pwd -P to check the destination.
    Run from the Shortcuts app without input to check the start prompt.
 
-Grant access to the selected location when macOS or Shortcuts asks.
-If macOS denies access, check the item's permissions in Finder's Get Info
-window. For protected folders such as Desktop or Documents, also check
-the access Shortcuts has been given. If macOS reaches its path-length limit,
-the alert shows the path macOS was asked to resolve. A link can cause this
-even when the displayed path looks short. Use shorter names or move the item
-or its target to a shallower folder.
+Update an existing Quick Action
+==============================
 
-If the open command fails, the alert reports its exit status or the signal
-that stopped it. Check that the selected terminal app opens on its own.
+Download the new script. Open your existing Term At Target shortcut and
+replace all the code in its Run JavaScript for Mac Automation action.
+Keep the existing action and
+shortcut to retain the Shortcut Input setup and keyboard shortcut. Saved
+settings live outside the script and carry over. Run the shortcut without
+input and open Settings to check the build identifier, then try it from
+Finder and with your assigned key combination.
+
+Troubleshooting
+===============
+
+Check filesystem permissions for a denied location using Finder's Get
+Info window. For Desktop, Documents, Downloads or another protected
+location, check System Settings > Privacy & Security > Files & Folders
+for Shortcuts and your terminal app. Each app has its own settings. The
+terminal's profile and startup commands can also change the shell's
+working directory after handoff.
+
+If macOS reaches its path-length limit, the alert shows the path macOS
+was asked to resolve. A link can expand to a longer path. Use shorter
+names or move the item or its target to a shallower folder.
+
+If macOS refuses the handoff, the alert identifies the terminal app and
+the available macOS error details. Check that the app opens on its own.
 If the alert says that the window may still appear, check before running
 Term At Target again.
+
+If filesystem access stalls on an unavailable mounted volume, stop the
+run in Shortcuts and reconnect or eject the volume before retrying. The
+handoff deadline starts when the action submits the terminal request.
 
 Settings
 ========
@@ -75,11 +113,12 @@ Available settings:
                                         Open where it is
 
 The defaults are Terminal and Ask each time for folders, aliases and links.
-Ghostty, iTerm2 and kitty are offered when macOS can find them. Download them
-from their vendors. If macOS cannot find an app you just installed, open it
-once from Applications and try again. Choose another terminal app for a
-folder whose path contains "$", which kitty can expand as a variable, or for
-a folder Ghostty cannot read, which can make it open your home folder.
+Ghostty, iTerm2 and kitty are offered when macOS can find a vendor-signed
+build. Download them from their vendors. If macOS cannot find an app you
+just installed, open it once from Applications and try again. Choose
+another terminal app for a folder whose path contains "$", which kitty
+can expand as a variable, or for a folder Ghostty cannot read, which can
+make it open your home folder.
 
 Shortcuts can pass a symbolic link's target in place of the link, or drop an
 unavailable input. The script applies its rules to the object it receives.
@@ -90,12 +129,18 @@ and are independent of the script text.
 Removal
 =======
 
-Disable and delete the shortcut and remove any assigned keyboard shortcut,
-then remove the saved settings:
+In Shortcuts, open Details, click the assigned keyboard shortcut if there
+is one, then press Delete to clear the binding. Select Term At Target,
+choose Edit > Delete and confirm deletion. Clear its saved settings:
 
     defaults delete com.resoltico.TermAtTarget
 
-The shortcut and its preferences are the only project data to remove.
+If you never saved a setting, defaults may report that the domain does not
+exist. After a successful deletion, macOS may keep an empty preferences
+dictionary. Both states mean there are no saved Term At Target settings.
+Shortcuts follows your existing sync setting when deleting. Allow Running
+Scripts applies to Shortcuts as a whole. Leave it as needed for your other
+shortcuts.
 
 License
 ========
@@ -108,7 +153,7 @@ https://www.gnu.org/licenses/agpl-3.0.html.
 When distributing the script or a modified version, preserve its license
 notices and make corresponding source available as the license requires.
 Find the matching source in the release's source archive or at
-https://github.com/resoltico/TermAtTarget/tree/v3.1.0.
+https://github.com/resoltico/TermAtTarget/tree/v4.0.0.
 The bundled Unicode data retains its own license notice. No separate
 commercial license is currently offered through the repository. See
 LICENSE-COMMERCIAL.md in the source repository.

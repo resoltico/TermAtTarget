@@ -27,6 +27,14 @@ function filesystem(items, record) {
 
             return items[path];
         },
+        directoryFacts(path) {
+            record("directoryFacts", path);
+            const item = items[path];
+            if (item?.kind !== "directory") {
+                return { kind: "other" };
+            }
+            return { kind: "directory", identity: Object.hasOwn(item, "identity") ? item.identity : path };
+        },
         readLink(path) {
             record("readLink", path);
             return items[path].target;
@@ -53,6 +61,9 @@ function person(record) {
         chooseFolder() {
             record("chooseFolder");
             return "/work";
+        },
+        openSettings(saved) {
+            record("openSettings", saved);
         },
         pickSetting(rows) {
             record("pickSetting", rows);
@@ -92,7 +103,9 @@ function fixture(entries = {}, overrides = {}, saved = {}) {
         events.push(event);
     };
 
-    return { events, items, terminal: "Terminal", ...filesystem(items, record), ...person(record), ...mac(record, saved), ...overrides };
+    const io = { events, items, terminal: "Terminal", ...filesystem(items, record), ...person(record), ...mac(record, saved), ...overrides };
+    io.status ??= (id) => io.isInstalled(id) ? { kind: "verified" } : { kind: "missing" };
+    return io;
 }
 
 // The host the workflow is given, every port answered by the fixture.
@@ -103,7 +116,7 @@ function hostFor(io) {
         terminals: io,
         ask: io.ask,
         chooseFolder: io.chooseFolder,
-        settingsScreen: io
+        openSettings: io.openSettings
     };
 }
 

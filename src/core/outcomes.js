@@ -6,8 +6,7 @@ const NATIVE_OPERATIONS = Object.freeze({
     INSPECT: "inspect",
     READ_METADATA: "readMetadata",
     RESOLVE_ALIAS: "resolveAlias",
-    READ_LINK: "readLink",
-    LAUNCH: "launch"
+    READ_LINK: "readLink"
 });
 
 class Outcome extends Error {}

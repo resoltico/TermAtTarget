@@ -9,14 +9,10 @@ const { tmpdir } = require("node:os");
 
 const verifier = path.resolve(__dirname, "../../tools/verify-native.mjs");
 const commit = "05c5604e28447f43e1613d5d66ab6f65c262c20c";
-const supervisor = {
-    quiet: { finished: true, status: 0, terminationReason: 1 },
-    failing: { finished: true, status: 3, terminationReason: 1 },
-    signalled: { finished: true, status: 11, terminationReason: 2 },
-    lingering: { finished: true, status: 1, terminationReason: 1 },
-    flood: { finished: false, stopped: true },
-    stubborn: { finished: false, stopped: false },
-    unstartable: "native"
+const launcher = {
+    terminalIdentity: "verified",
+    wrongIdentityRejected: true,
+    absentApplication: { domain: "NSCocoaErrorDomain", code: 260 }
 };
 const { HEADLESS_CASE_IDS } = require("../../tests/integration/headless-cases.mjs");
 const { EXPECTED_INPUTS, NAMES } = require("../../tests/integration/presentation-corpus.mjs");
@@ -40,7 +36,7 @@ const evidence = {
     preferences: true,
     overlappingPreferences: true,
     presentation,
-    supervisor
+    launcher
 };
 
 async function rejectsChanges(temp, run) {
@@ -56,7 +52,7 @@ async function rejectsChanges(temp, run) {
         { passed: null },
         { passed: [] },
         { count: 0 },
-        { passed: [null], supervisor: undefined, presentation: undefined, preferences: undefined },
+        { passed: [null], launcher: undefined, presentation: undefined, preferences: undefined },
         { passed: ["one placeholder case"], count: 1, presentation: { paritySamples: 1, expectedSamples: 1 } },
         { passed: HEADLESS_CASE_IDS.slice(1), count: HEADLESS_CASE_IDS.length - 1 },
         { passed: ["substitute", ...HEADLESS_CASE_IDS.slice(1)] },
@@ -70,16 +66,15 @@ async function rejectsChanges(temp, run) {
         { presentation: undefined },
         { presentation: { ...presentation, expectedSamples: 0 } },
         { presentation: { ...presentation, paritySamples: "29" } },
-        { supervisor: undefined },
-        { supervisor: { ...supervisor, signalled: undefined } },
-        { supervisor: { ...supervisor, signalled: { ...supervisor.signalled, terminationReason: 1 } } },
-        { supervisor: { ...supervisor, quiet: { finished: false, status: 0 } } },
-        { supervisor: { ...supervisor, quiet: { finished: true, status: 1, terminationReason: 1 } } },
-        { supervisor: { ...supervisor, flood: undefined } },
-        { supervisor: { ...supervisor, flood: { finished: false, stopped: false } } },
-        { supervisor: { ...supervisor, stubborn: undefined } },
-        { supervisor: { ...supervisor, stubborn: { finished: false, stopped: true } } },
-        { supervisor: { ...supervisor, unstartable: null } }
+        { launcher: undefined },
+        { launcher: { ...launcher, terminalIdentity: "unverified" } },
+        { launcher: { ...launcher, wrongIdentityRejected: false } },
+        { launcher: { ...launcher, wrongIdentityRejected: "true" } },
+        { launcher: { ...launcher, absentApplication: null } },
+        { launcher: { ...launcher, absentApplication: { code: 260 } } },
+        { launcher: { ...launcher, absentApplication: { domain: " ", code: 260 } } },
+        { launcher: { ...launcher, absentApplication: { domain: "NSCocoaErrorDomain", code: 0 } } },
+        { launcher: { ...launcher, absentApplication: { domain: "NSCocoaErrorDomain", code: "260" } } }
     ];
 
     assert.notEqual(run(undefined, "").status, 0, "missing expected commit");

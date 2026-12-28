@@ -1,9 +1,7 @@
-/*
- * A real window in each supported terminal app that is installed, opened by
- * the artifact's own launch at a folder named to break a shell command, and
- * the shell it starts found at that folder exactly by asking the kernel.
+/* Native terminal acceptance. Each destination is a disposable directory.
+ * A shell counts only when the kernel reports that exact cwd and ancestry
+ * from a process of the expected app.
  */
-import { spawnSync } from "node:child_process";
 import { chmod, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -13,121 +11,153 @@ import { shellAt } from "./terminal-cwd.mjs";
 
 const require = createRequire(import.meta.url);
 const { TERMINALS } = require("../../src/core/vocabulary.js");
-const { TERMINAL_BUNDLES } = require("../../src/runtime/executables.js");
 
-/*
- * A shell ended moments after it started makes iTerm2 warn that its profile's
- * command may be wrong (seen on macOS 27 with iTerm2 3.7.6), and the warning
- * blocks quitting it; a few seconds' life avoids that for every app.
- */
+// iTerm2 can show a profile warning if its shell dies immediately.
 const SHELL_LIFE_MS = 5000;
+const SEARCH_ONLY = 0o100;
+const WRITE_AND_SEARCH = 0o300;
+const READ_AND_SEARCH = 0o500;
+const OWNER_ACCESS = 0o700;
+const running = (invoke, terminal) => invoke("running-terminals", terminal);
+const pidsOf = (instances) => new Set(instances.map(({ pid }) => pid));
 
-const isRunning = (id) => spawnSync("/usr/bin/osascript",
-    ["-e", `application id "${TERMINAL_BUNDLES[id]}" is running`], { encoding: "utf8" }).stdout.trim() === "true";
-const quit = (id) => spawnSync("/usr/bin/osascript", ["-e", `tell application id "${TERMINAL_BUNDLES[id]}" to quit`]);
+function fixtureName(terminal, phase) {
+    const variables = terminal.readsVariables ? "literal HOME" : "$HOME";
 
-/*
- * A folder named to break a shell command. An app that expands variables is
- * never handed a "$" (src/core/vocabulary.js), so its name has every other
- * hostile character but that one.
- */
-function hostileName(terminal) {
-    return terminal.readsVariables
-        ? `${terminal.id} cwd ' HOME \`x\`; & \u{1F600}`
-        : `${terminal.id} cwd ' $HOME \`x\`; & \u{1F600}`;
+    return `${terminal.id} ${phase} ' ${variables}; & \u{1F600} %2F\n\\x20`;
 }
 
-async function checkOpened(result, folder, id) {
-    if (result.kind !== "opened" || result.launches !== 1) {
-        throw new Error(`Expected one ${id} launch at ${JSON.stringify(folder)}: ${JSON.stringify(result)}.`);
-    }
-
-    const shell = await shellAt(folder, 30000);
+async function checkShell(folder, terminal, expected) {
+    const shell = await shellAt(folder, 30000, expected);
 
     if (shell === null) {
-        throw new Error(`No ${id} shell reached ${JSON.stringify(folder)} within 30 seconds.`);
+        throw new Error(`No ${terminal} shell from the expected app process reached ${JSON.stringify(folder)} within 30 seconds.`);
     }
 
-    // The exact fixture is unique to this invocation.
     await sleep(SHELL_LIFE_MS);
-    if (await shellAt(folder, 1000) === shell) {
+    if (await shellAt(folder, 1000, expected) === shell) {
         process.kill(shell, "SIGHUP");
     }
-    console.log(`PASS: ${id}'s shell (pid ${shell}) reached ${JSON.stringify(folder)} exactly.`);
+    console.log(`PASS: ${terminal}'s shell reached ${JSON.stringify(folder)} exactly.`);
 }
 
-async function opensAt(invoke, temp, id) {
-    const hostile = path.join(temp, hostileName(TERMINALS.find((terminal) => terminal.id === id)));
+async function checkOpened(result, folder, terminal, expected) {
+    if (result.kind !== "handedOff" || result.launches !== 1) {
+        throw new Error(`Expected one ${terminal} handoff at ${JSON.stringify(folder)}: ${JSON.stringify(result)}.`);
+    }
 
-    await mkdir(hostile);
-    await checkOpened(invoke("terminal", hostile, id), hostile, id);
+    await checkShell(folder, terminal, expected);
 }
 
-const SEARCH_ONLY = 0o100;
-const OWNER_ACCESS = 0o700;
+async function checkPermission(invoke, folder, { terminal, mode, pids }) {
+    await chmod(folder, mode);
+    const result = invoke("terminal", folder, terminal);
 
-async function checkSearchOnly(invoke, temp, id) {
-    const folder = path.join(temp, `${id}-search-only`);
-
-    await mkdir(folder, { mode: SEARCH_ONLY });
-    try {
-        const result = invoke("terminal", folder, id);
-
-        if (id === "ghostty") {
-            if (result.kind !== "refused" || result.refusal !== "terminalNeedsReadableFolder" || result.launches !== 0) {
-                throw new Error(`Ghostty search-only folder was not refused before launch: ${JSON.stringify(result)}.`);
-            }
-            console.log("PASS: Ghostty refused the search-only folder before launch.");
-        } else {
-            await checkOpened(result, folder, id);
+    if (terminal === "ghostty" && mode !== READ_AND_SEARCH) {
+        if (result.kind !== "refused" || result.refusal !== "terminalNeedsReadableFolder" || result.launches !== 0) {
+            throw new Error(`Ghostty must refuse the unreadable folder before dispatch: ${JSON.stringify(result)}.`);
         }
+        return "refused";
+    }
+
+    await checkOpened(result, folder, terminal, pids);
+    return "exact";
+}
+
+async function checkPermissions(invoke, folder, terminal, pids) {
+    const evidence = {};
+    await mkdir(folder, { mode: OWNER_ACCESS });
+
+    for (const mode of [SEARCH_ONLY, WRITE_AND_SEARCH, READ_AND_SEARCH]) {
+        const label = mode.toString(8);
+        const location = path.join(folder, label);
+        await mkdir(location);
+
+        try {
+            evidence[label] = await checkPermission(invoke, location, { terminal, mode, pids });
+        } finally {
+            await chmod(location, OWNER_ACCESS);
+        }
+    }
+
+    return evidence;
+}
+
+async function withTerminal(invoke, id, action) {
+    const before = running(invoke, id);
+    let ownedPid = null;
+    const track = (result) => {
+        const instances = running(invoke, id);
+
+        if (before.length === 0 && instances.length === 1 && result.kind === "handedOff") {
+            ownedPid = instances[0].pid;
+        }
+
+        return instances;
+    };
+
+    try {
+        return await action({ before, track });
     } finally {
-        await chmod(folder, OWNER_ACCESS);
+        if (ownedPid !== null) {
+            invoke("running-terminals", id, String(ownedPid));
+        }
     }
 }
 
-export async function checkSelectionCwd(invoke, temp) {
+export function checkSelectionCwd(invoke, temp) {
     const lexical = path.join(temp, "lexical%2F");
-    const outcome = invoke("terminal-selection", pathToFileURL(path.join(lexical, "child.txt")).href);
+    const physical = path.join(temp, "physical%20");
 
-    if (outcome.kind !== "opened" || outcome.path !== lexical) {
-        throw new Error(`Expected the percent-containing lexical handoff path: ${JSON.stringify(outcome)}.`);
-    }
+    return withTerminal(invoke, "terminal", async ({ track }) => {
+        const outcome = invoke("terminal-selection", pathToFileURL(path.join(lexical, "child.txt")).href);
+        const instances = track(outcome);
 
-    const shell = await shellAt(path.join(temp, "physical%20"), 15000);
-    if (shell === null) {
-        throw new Error("Terminal did not reach the percent-containing physical destination.");
-    }
-
-    process.kill(shell, "SIGHUP");
-    console.log("PASS: the percent-containing lexical handoff reaches the correctly traversed shell working directory.");
-    return true;
-}
-
-async function checkTerminal(invoke, temp, id) {
-    const wasRunning = isRunning(id);
-
-    try {
-        await opensAt(invoke, temp, id);
-        await checkSearchOnly(invoke, temp, id);
-    } finally {
-        if (!wasRunning) {
-            quit(id);
+        if (outcome.kind !== "handedOff" || outcome.path !== physical) {
+            throw new Error(`Expected the percent-containing physical destination: ${JSON.stringify(outcome)}.`);
         }
-    }
+
+        await checkShell(physical, "terminal", pidsOf(instances));
+        return true;
+    });
 }
 
-// Terminal ships with macOS, so it must be among the apps installed.
+async function openFixture(invoke, temp, terminal, { phase, before, track }) {
+    const folder = path.join(temp, fixtureName(terminal, phase));
+    await mkdir(folder);
+    const result = invoke("terminal", folder, terminal.id);
+    const expected = before.length === 0 ? track(result) : before;
+
+    await checkOpened(result, folder, terminal.id, pidsOf(expected));
+    return expected;
+}
+
+function checkTerminal(invoke, temp, terminal) {
+    const { id } = terminal;
+
+    return withTerminal(invoke, id, async ({ before, track }) => {
+        const cold = before.length === 0;
+        const instances = await openFixture(invoke, temp, terminal, { phase: cold ? "cold" : "warm", before, track });
+        if (cold) {
+            await openFixture(invoke, temp, terminal, { phase: "warm", before: instances, track });
+        }
+        const permissions = await checkPermissions(invoke, path.join(temp, `${id}-permissions`), id, pidsOf(instances));
+        return { kind: "verified", version: instances[0].version, cold, warm: true, permissions };
+    });
+}
+
 export async function checkTerminals(invoke, temp) {
-    const installed = invoke("installed", JSON.stringify(TERMINALS.map((terminal) => terminal.id)));
+    const statuses = Object.fromEntries(invoke("terminal-statuses", JSON.stringify(TERMINALS.map((terminal) => terminal.id))));
 
-    if (!installed.includes("terminal")) {
-        throw new Error("Terminal is not reported installed.");
+    if (statuses.terminal !== "verified") {
+        throw new Error("Apple Terminal was not available with the expected signature.");
     }
 
-    for (const id of installed) {
-        await checkTerminal(invoke, temp, id);
+    const evidence = {};
+    for (const terminal of TERMINALS) {
+        const kind = statuses[terminal.id];
+        evidence[terminal.id] = kind === "verified" ? await checkTerminal(invoke, temp, terminal) : { kind };
     }
 
-    return installed;
+    return evidence;
 }

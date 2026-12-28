@@ -1,6 +1,6 @@
 {
   "name": "term-at-target-macos",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
   "description": "A dependency-free JXA Shortcuts action that opens a terminal app at a deliberate filesystem location",
   "license": "AGPL-3.0-only",
@@ -11,7 +11,7 @@
     "url": "git+https://github.com/resoltico/TermAtTarget.git"
   },
   "engines": {
-    "node": ">=26.14.0",
+    "node": ">=26.15.1",
     "npm": ">=12.2.3"
   },
   "termAtTarget": {

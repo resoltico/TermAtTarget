@@ -1,159 +1,79 @@
 "use strict";
 
-/*
- * Changing the settings: every setting listed with what it stands for, the
- * picked one's values offered, a change saved at once, and every answer
- * checked before anything is saved.
- */
-
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { editSettings } = require("../../../src/core/settings-editor.js");
-const { fixture, calls, NOTHING_SAVED } = require("../../helpers.cjs");
+const { settingsEditor } = require("../../../src/core/settings-editor.js");
 
-// A person who picks each of `turns` in order: [setting, value], then Done.
-function picking(turns, overrides = {}) {
-    const queue = [...turns];
-    let picked = null;
+const NOTHING_SAVED = { terminal: null, folder: null, link: null };
+const VERIFIED = { kind: "verified", path: "/Applications/Terminal.app" };
+const UNVERIFIED = { kind: "unverified", path: "/Applications/Other.app" };
+const MISSING = { kind: "missing" };
 
-    return fixture({}, {
-        pickSetting(rows, focus) {
-            this.events.push(["pickSetting", rows, focus]);
+function editor(saved = NOTHING_SAVED, status = () => VERIFIED) {
+    const writes = [];
+    const model = settingsEditor(saved, { save: (...args) => writes.push(args) }, { status });
 
-            if (queue.length === 0) {
-                return null;
-            }
-
-            const [key, value] = queue.shift();
-
-            picked = value;
-            return key;
-        },
-        pickValue(key, values, current) {
-            this.events.push(["pickValue", key, values, current]);
-            return picked;
-        },
-        ...overrides
-    });
+    return { ...model, writes };
 }
 
-const edit = (io, saved = NOTHING_SAVED) => editSettings(saved, io, io, io);
+test("lists current settings and the selected app's verification status", () => {
+    const model = editor({ terminal: "ghostty", folder: null, link: "LINK" }, () => UNVERIFIED);
 
-test("the list opens on the first setting, and comes back to the one last picked", () => {
-    const io = picking([["link", "stay"], ["folder", null]]);
-
-    edit(io);
-    assert.deepEqual(io.events.filter(([name]) => name === "pickSetting").map((event) => event[2]), ["terminal", "link", "folder"]);
-});
-
-test("Done straight away saves nothing", () => {
-    const io = picking([]);
-
-    edit(io);
-    assert.deepEqual(calls(io).filter((name) => name !== "installed"), ["pickSetting"]);
-});
-
-test("every setting is listed with what it stands for and what was saved", () => {
-    const io = picking([]);
-
-    edit(io, { terminal: "ghostty", folder: null, link: "LINK" });
-    assert.deepEqual(io.events.find(([name]) => name === "pickSetting")[1], [
-        { key: "terminal", value: "ghostty", saved: "ghostty", available: true },
-        { key: "folder", value: "ask", saved: null, available: true },
-        { key: "link", value: null, saved: "LINK", available: true }
+    assert.deepEqual(model.rows(), [
+        { key: "terminal", value: "ghostty", saved: "ghostty", app: UNVERIFIED },
+        { key: "folder", value: "ask", saved: null, app: null },
+        { key: "link", value: null, saved: "LINK", app: null }
     ]);
+    assert.equal(editor({ ...NOTHING_SAVED, terminal: "unknown" }).rows()[0].app, null);
 });
 
-test("a terminal app that is not installed is listed as unavailable", () => {
-    const io = picking([], { isInstalled: (id) => id !== "ghostty" });
+test("only verified apps are offered and other settings do not depend on apps", () => {
+    const model = editor(NOTHING_SAVED, (id) => id === "ghostty" ? VERIFIED : MISSING);
 
-    edit(io, { terminal: "ghostty", folder: null, link: null });
-    assert.equal(io.events.find(([name]) => name === "pickSetting")[1][0].available, false);
+    assert.deepEqual(model.choices("terminal"), { key: "terminal", values: ["ghostty"], current: "terminal" });
+    assert.deepEqual(model.choices("link"), { key: "link", values: ["ask", "follow", "stay"], current: "ask" });
+    assert.throws(() => editor(NOTHING_SAVED, () => MISSING).choices("terminal"), { kind: "noTerminalInstalled" });
 });
 
-test("only a known terminal app can be unavailable: other rows, and an unrecognised app, never are", () => {
-    const io = picking([], { isInstalled: () => false });
+test("saving once updates the visible value without altering the input snapshot", () => {
+    const saved = { ...NOTHING_SAVED, link: "LINK" };
+    const model = editor(saved);
+    const choice = model.choices("link");
 
-    edit(io, { terminal: "xterm", folder: null, link: null });
-    assert.deepEqual(io.events.find(([name]) => name === "pickSetting")[1].map((row) => row.available), [true, true, true]);
+    assert.equal(choice.current, null);
+    model.save(choice, "stay");
+    assert.deepEqual(model.writes, [["link", "stay"]]);
+    assert.equal(model.rows()[2].value, "stay");
+    assert.equal(saved.link, "LINK");
 });
 
-test("a change is saved, and the list shows it next time round", () => {
-    const io = picking([["folder", "parent"]]);
+test("validates keys and accepts only known values that were offered", () => {
+    const model = editor(NOTHING_SAVED, (id) => id === "terminal" ? VERIFIED : MISSING);
 
-    edit(io);
-    assert.deepEqual(io.events.filter(([name]) => name === "save"), [["save", "folder", "parent"]]);
-    assert.deepEqual(io.events.at(-1)[1][1], { key: "folder", value: "parent", saved: "parent", available: true });
+    assert.throws(() => model.choices("constructor"), { kind: "invalidAnswer", params: { question: "setting" } });
+    assert.throws(() => model.save(model.choices("terminal"), "ghostty"), { kind: "invalidAnswer" });
+    assert.throws(() => model.save({ key: "link", values: ["parent"] }, "parent"), { kind: "invalidAnswer" });
+    assert.deepEqual(model.writes, []);
 });
 
-test("the picked setting's values are offered, with the current one", () => {
-    const io = picking([["link", null]]);
+test("a terminal must still be verified when the setting is saved", () => {
+    const expected = [[MISSING, { kind: "terminalMissing", params: { terminal: "terminal" } }],
+        [UNVERIFIED, { kind: "terminalUnverified", params: { terminal: "terminal", appPath: UNVERIFIED.path } }]];
 
-    edit(io, { ...NOTHING_SAVED, link: "follow" });
-    assert.deepEqual(io.events.find(([name]) => name === "pickValue"), ["pickValue", "link", ["ask", "follow", "stay"], "follow"]);
-});
+    for (const [changed, error] of expected) {
+        let status = VERIFIED;
+        const model = editor(NOTHING_SAVED, () => status);
+        const choice = model.choices("terminal");
 
-test("an unrecognised value is offered with no current one, and can be replaced", () => {
-    const io = picking([["link", "stay"]]);
-
-    edit(io, { ...NOTHING_SAVED, link: "TARGET" });
-    assert.equal(io.events.find(([name]) => name === "pickValue")[3], null);
-    assert.deepEqual(io.events.filter(([name]) => name === "save"), [["save", "link", "stay"]]);
-});
-
-test("only installed terminal apps are offered", () => {
-    const io = picking([["terminal", "terminal"]], { isInstalled: (id) => id === "terminal" });
-
-    edit(io, { ...NOTHING_SAVED, terminal: "ghostty" });
-    assert.deepEqual(io.events.find(([name]) => name === "pickValue"), ["pickValue", "terminal", ["terminal"], "ghostty"]);
-});
-
-test("with no terminal app installed there is nothing to offer, and that is said", () => {
-    const io = picking([["terminal", "terminal"]], { isInstalled: () => false });
-
-    assert.throws(() => edit(io), { kind: "noTerminalInstalled", params: {} });
-});
-
-test("Back from the values saves nothing and returns to the list", () => {
-    const io = picking([["folder", null], ["link", "stay"]]);
-
-    edit(io);
-    assert.deepEqual(calls(io).filter((name) => name !== "installed"),
-        ["pickSetting", "pickValue", "pickSetting", "pickValue", "save", "pickSetting"]);
-});
-
-test("an answer that was not offered is refused, and nothing is saved", () => {
-    for (const turn of [["colour", "red"], ["folder", "follow"], ["terminal", "xterm"]]) {
-        const io = picking([turn]);
-
-        assert.throws(() => edit(io), { kind: "invalidAnswer", params: { question: turn[0] === "colour" ? "setting" : "settingValue" } }, turn.join());
-        assert.equal(calls(io).includes("save"), false, turn.join());
+        status = changed;
+        assert.throws(() => model.save(choice, "terminal"), error);
+        assert.deepEqual(model.writes, []);
     }
+
 });
 
-test("a terminal app that is not installed is not an answer, though it is a value", () => {
-    const io = picking([["terminal", "ghostty"]], { isInstalled: (id) => id === "terminal" });
-
-    assert.throws(() => edit(io), { kind: "invalidAnswer", params: { question: "settingValue" } });
-});
-
-test("folder and alias values remain available without any installed terminal app", () => {
-    const io = picking([["folder", "parent"], ["link", "stay"]], { isInstalled: () => false });
-
-    edit(io);
-    assert.deepEqual(io.events.filter(([name]) => name === "save"), [["save", "folder", "parent"], ["save", "link", "stay"]]);
-});
-
-test("a terminal that disappears while the value picker is open is refused before saving", () => {
-    let installed = true;
-    const io = picking([["terminal", "kitty"]], {
-        isInstalled: (id) => id !== "kitty" || installed,
-        pickValue() {
-            installed = false;
-            return "kitty";
-        }
-    });
-
-    assert.throws(() => edit(io), { kind: "terminalMissing", params: { terminal: "kitty" } });
-    assert.equal(calls(io).includes("save"), false);
+test("saving a verified app records the stable app identifier", () => {
+    const model = editor();
+    model.save(model.choices("terminal"), "iterm2");
+    assert.deepEqual(model.writes, [["terminal", "iterm2"]]);
 });

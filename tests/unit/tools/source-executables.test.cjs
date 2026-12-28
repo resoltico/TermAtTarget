@@ -4,10 +4,8 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 /*
- * The action's external surface is written down in one module, and this rule
- * is what keeps it there. Named anywhere else, the surface has to be
- * reassembled by reading five files, which is how it drifted out of anyone's
- * view before.
+ * AppKit terminal delivery has no executable helper. This rule flags
+ * literal paths to common executable directories in production source.
  */
 const loadRules = () => import("../../../tools/lint/source-rules.mjs");
 
@@ -16,13 +14,7 @@ test("a production module may not name an executable directly", async () => {
 
     assert.throws(
         () => checkContent("src/runtime/pages.js", 'runArgv(a, ["/bin/cp", x]);\n'),
-        // Named in full: the whole point is to say where it does belong.
-        new RegExp(
-            "src/runtime/pages\\.js: names /bin/cp directly; every executable " +
-            "belongs in src/runtime/executables\\.js, which is the one place " +
-            "the action.s external surface is written down",
-            "u"
-        )
+        /names \/bin\/cp directly; the action uses AppKit and has no executable helper/u
     );
     assert.throws(
         () => checkContent(
@@ -33,12 +25,9 @@ test("a production module may not name an executable directly", async () => {
     );
 });
 
-test("the module that owns them may name them, and tests may too", async () => {
+test("test fixtures may name executables", async () => {
     const { checkContent } = await loadRules();
 
-    assert.doesNotThrow(
-        () => checkContent("src/runtime/executables.js", 'const OPEN = "/usr/bin/open";\n')
-    );
     // A fixture path in a test is an assertion, not an invocation.
     assert.doesNotThrow(
         () => checkContent(

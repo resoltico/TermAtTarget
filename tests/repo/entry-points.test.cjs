@@ -17,13 +17,14 @@ const path = require("node:path");
 const ROOT = path.resolve(__dirname, "../..");
 
 // Entry points the publishing job runs without `npm ci`.
-const DEPENDENCY_FREE = ["tools/release-notes.mjs", "tools/verify-native.mjs"];
+const DEPENDENCY_FREE = ["tools/release-notes.mjs", "tools/verify-native.mjs", "tools/verify-finder.mjs"];
 const IMPORT = /^import[^;]*?from\s+"(?<from>[^"]+)";/gmu;
+const REQUIRE = /\brequire\("(?<from>[^"]+)"\)/gu;
 
 function importsIn(relative) {
     const source = fs.readFileSync(path.join(ROOT, relative), "utf8");
 
-    return [...source.matchAll(IMPORT)]
+    return [...source.matchAll(IMPORT), ...source.matchAll(REQUIRE)]
         .map((match) => match.groups.from)
         .filter((specifier) => !specifier.startsWith("node:"));
 }
@@ -68,4 +69,11 @@ test("the graph walk sees a package when there is one", () => {
     const { bare } = packagesReached("tools/lint.mjs");
 
     assert.ok([...bare.keys()].includes("acorn"), `the gate does reach acorn: ${[...bare.keys()]}`);
+});
+
+test("the finder verifier reaches the core catalogue's CommonJS dependencies", () => {
+    const { seen } = packagesReached("tools/verify-finder.mjs");
+
+    assert.ok(seen.has("src/core/vocabulary.js"));
+    assert.ok(seen.has("src/core/messages.js"));
 });

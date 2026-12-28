@@ -3,6 +3,7 @@
 const { fault } = require("../core/outcomes.js");
 const { KEYS } = require("../core/settings.js");
 const { isNil } = require("./bridge.js");
+const PREFERENCES_DOMAIN = "com.resoltico.TermAtTarget";
 
 /*
  * The saved settings, in macOS preferences: one domain, a key per setting,
@@ -52,4 +53,4 @@ function createPreferences(bridge, domain) {
     };
 }
 
-module.exports = { createPreferences };
+module.exports = { createPreferences, PREFERENCES_DOMAIN };

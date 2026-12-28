@@ -10,8 +10,10 @@ const { createMacHost } = require("../../src/runtime/host.js");
 const { createPreferences } = require("../../src/runtime/preferences.js");
 const { createQuestions } = require("../../src/runtime/questions.js");
 const { createFailureReport } = require("../../src/runtime/failure-report.js");
-const { supervise } = require("../../src/runtime/supervise.js");
+const { openDirectory, TERMINAL_APPS } = require("../../src/runtime/terminal-apps.js");
+const { signedApplication } = require("../../src/runtime/terminal-signing.js");
 
 module.exports = {
-    failureReport, refuse, terminalApp, execute, validateDirectory, presentName, presentPath, createMacHost, createPreferences, createQuestions, createFailureReport, supervise
+    failureReport, refuse, terminalApp, execute, validateDirectory, presentName, presentPath, createMacHost, createPreferences, createQuestions, createFailureReport,
+    openDirectory, TERMINAL_APPS, signedApplication
 };

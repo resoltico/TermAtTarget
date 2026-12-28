@@ -1,7 +1,7 @@
 "use strict";
 
 const { interfaceText } = require("./interface-messages.js");
-const { cancelled, fault } = require("../core/outcomes.js");
+const { cancelled, fault, isCancellation } = require("../core/outcomes.js");
 
 /*
  * Standard Additions, as every question uses it: an answer is one of those
@@ -34,13 +34,13 @@ function answered(action) {
  * as the default, on the right, so Return takes it and Esc cancels. Three is
  * as many buttons as Standard Additions allows.
  */
-function ask(app, locale, text, answers) {
+function ask(app, locale, text, { usual, other, title = interfaceText(locale, "dialog.title") }) {
     const cancel = interfaceText(locale, "dialog.cancel");
-    const offered = answers.other === undefined ? [answers.usual] : [answers.other, answers.usual];
+    const offered = other === undefined ? [usual] : [other, usual];
     const answer = answered(() => app.displayDialog(text, {
-        withTitle: interfaceText(locale, "dialog.title"),
+        withTitle: title,
         buttons: [cancel, ...offered],
-        defaultButton: answers.usual,
+        defaultButton: usual,
         cancelButton: cancel
     }));
 
@@ -80,8 +80,29 @@ function alert(app, locale, summary, message) {
     app.displayAlert(summary, { message, as: "warning", buttons: [ok], defaultButton: ok });
 }
 
+function alertChoice(app, locale, { summary, message, actions }) {
+    const close = interfaceText(locale, "dialog.close");
+    const buttons = [...actions, close];
+
+    try {
+        const reply = answered(() => app.displayAlert(summary, { message, as: "warning", buttons, defaultButton: close, cancelButton: close }));
+
+        if (!buttons.includes(reply?.buttonReturned)) {
+            throw fault("invalidAnswer", { question: "alert" });
+        }
+
+        return reply.buttonReturned === close ? null : reply.buttonReturned;
+    } catch (error) {
+        if (isCancellation(error)) {
+            return null;
+        }
+
+        throw error;
+    }
+}
+
 function chooseFolder(app, prompt) {
     return answered(() => app.chooseFolder({ withPrompt: prompt, multipleSelectionsAllowed: false }));
 }
 
-module.exports = { ask, pick, alert, chooseFolder };
+module.exports = { ask, pick, alert, alertChoice, chooseFolder };

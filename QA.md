@@ -10,14 +10,14 @@ Use the [contributor setup](CONTRIBUTING.md#build-from-a-checkout), then run
 | Source discovery and syntax | The gate finds repository JavaScript, including configuration and JXA, and parses it with Node. | A new JXA file has a syntax error. |
 | Source text | Literal controls and invisible characters use escapes. Files have a final newline and carry no trailing whitespace or CR characters. | A literal bidi override appears in a string, or a file ends without a newline. |
 | Runtime boundary | The core runs without JXA globals. The lint checks direct preference access and known filesystem-writing names. | A core module reads `ObjC`, or a runtime module calls a Foundation file-writing method. |
-| Executables | The published external executable surface comes from `src/runtime/executables.js`. | A second module names an absolute executable path. |
+| Executable paths | The source gate flags literal paths to executable directories in shipped code. | A runtime module names `/usr/bin/open`. |
 | Module graph and bundle | Production reaches every source module via literal local requires. The graph is acyclic and the core imports no runtime adapter. | A core import points at a runtime file, or a source module is absent from the bundle. |
 | Language target | The artifact parses as ES2022 and the built-in checks target macOS 12.3. | Shipped code calls `Array.prototype.toSorted`. |
 | Settings documentation | README and INSTALL.txt use the core catalog's setting and value labels. | A README settings row omits one of its values. |
 | Catalog voice | Both message catalogs use contractions, straight apostrophes and “folder”. | A catalog uses “cannot”, “could not”, “directory” or a curly apostrophe. |
-| Repository consistency | Version, package name, Node and npm pins, lockfile engine ranges, language year and repository URL agree where declared. Release notes have a real date. | The lockfile has an older Node minimum, or a release date is February 30. |
+| Repository consistency | Version, package name, Node and npm pins, lockfile engine ranges, language year and repository URL agree where declared. Publication checks that the tagged release notes have a real date. | The lockfile has an older Node minimum, or a release date is February 30. |
 | Workflow tooling and actions | Linux portable jobs use checksum-pinned actionlint. The gate parses workflow YAML and checks action and reusable workflow references for full commit SHAs. | An action uses a version tag in an inline YAML mapping. |
-| Release separation | Portable success, native evidence and a read-only Ubuntu rebuild are prerequisites for publication. Both the JXA and manifest must match. All release jobs inherit one build identity from the tag. The publishing job installs no dependencies. | Native evidence is absent, has a different SHA or digest, reports a cancelled run, or a job or step overrides the release tag variable. |
+| Release separation | Explicit publication from the matching tag requires portable success, hosted macOS evidence, a matching Ubuntu rebuild, and logged-in Finder acceptance for the commit and artifact digest. The publishing job installs no dependencies. | A tag alone triggers publication, a report is absent or mismatched, a terminal has no cold or warm check, or a job overrides the release identity. |
 | Ignored outputs | Git confirms that the repository's ignore file covers generated directories. Source discovery and ESLint use the shared generated-directory list. | A later ignore rule re-includes the dist directory. |
 | Unicode data | The checked-in Unicode tables are reproduced from the vendored inputs. | A generated range differs from its source data. |
 | Document structure | Markdown has a title and no repeated heading path. | The document's opening section appears a second time. |
@@ -49,8 +49,9 @@ Run `npm run test:integration:macos` to compile the production script with
   the same link as a prefix shows the path passed to macOS. Neither case
   launches a terminal. Renaming a folder while its question is open
   exercises final destination validation.
-- Real process exit status, signal death, deadlines and cleanup. The same
-  presentation corpus is checked in Node and osascript. Preferences are
+- Real signature validation for Terminal, rejection by a different signed
+  identity requirement, and a native failure result for an absent app. The
+  same presentation corpus is checked in Node and osascript. Preferences are
   read back across processes, including after overlapping writers update
   different keys.
 
@@ -59,13 +60,13 @@ digest, OS build, architecture, exercised scope and result. Hosted
 qualification requires a passed headless report from macOS 15 ARM64 for
 the exact clean commit and artifact. It checks compilation, the detached
 alias volume, the entire fixture inventory and presentation corpus,
-process supervision, and cross-process preferences.
+AppKit launch and signing checks, and cross-process preferences.
 
 Measured host behavior is documented where it affects the code. See
 `src/runtime/shortcuts-input.js` for the Shortcuts envelope,
 `src/runtime/bridge.js` for Objective-C out-parameters and NSError codes,
 `src/runtime/preferences.js` for named domains, and
-`src/runtime/supervise.js` for the process supervision choices.
+`src/runtime/terminal-apps.js` for app verification and handoff.
 
 ### Interactive modes
 
@@ -87,58 +88,81 @@ Run interactive modes in a logged-in macOS session. Pass the flags after
   evidence. The Accessibility watcher matches a request-specific title and the
   refusal text before dismissing the alert, and stops if its child fails.
 
-For `--shortcuts`, run `node tests/integration/shortcuts/build.mjs`, open
-the two files it prints, and add **Term At Target QA (Selection)** and
-**Term At Target QA (Input)**. Give the app running the suite Accessibility
-access. The harness uses a dedicated staging directory and a new preferences
-domain for each run. If the controller is interrupted or a loader result
-cannot be verified, the staging lease stays in place. Confirm the QA
-invocations have ended in Shortcuts, or restart the Mac, before removing the
-QA staging directory named in the diagnostic.
+For `--shortcuts`, create two local shortcuts in Shortcuts and paste
+`tests/integration/shortcuts/loader.jxa` into a Run JavaScript for Mac
+Automation action in each. Set up **Term At Target QA (Input)** with
+Shortcut Input, using the [Finder input setup](INSTALL.txt). In
+**Term At Target QA (Selection)**, add Get Selected Files in Finder as the
+first action and use its output as the JavaScript action's input. Give the
+app running the suite Accessibility access. The harness stages a copy with
+an isolated preference domain. If it reports an unconfirmed run, confirm
+the QA invocation has ended or restart the Mac before removing the staging
+directory named in the diagnostic.
 
 ## Interactive acceptance
 
-- Invoke the installed Quick Action from Finder and its assigned keyboard
-  shortcut. Check each selection from the [README input table](README.md#what-opens-where)
-  against the shell's physical working directory.
-- Check Return, Esc, Full Keyboard Access, VoiceOver, larger text, and light
-  and dark appearance. Check the reading order and spoken name of a folder
-  with both right-to-left text and ASCII digits. Cancel each question and
-  confirm that the next run opens normally.
-- Select a folder such as `~/…/א/ב/ג/kid` with the folder policy set to
-  Ask each time. Check that the parent components appear in order and that
-  VoiceOver reads them in that order.
-- With each supported app installed, select a search-only folder (mode `100`).
-  Ghostty should refuse it before launch. The other apps should reach it.
-- In the QA shortcut, measure the native error domain and code after revoking
-  privacy access to a protected fixture, then record where macOS restores
-  access. The Cocoa 257 and alias bookmark Cocoa 513 cases in the headless
-  suite measure POSIX permissions. The alert points to Finder's Get Info
-  for permissions and to Shortcuts access for protected folders.
-- Open Settings from a run with nothing selected. Check that Use saves
-  immediately, Back leaves the current setting alone, and Done closes the
-  list. Use a test preferences domain for unfamiliar saved values.
+Use the GitHub-built candidate in a logged-in macOS session with the required
+terminal apps available. Keep your existing Shortcuts sync settings and use
+disposable test shortcuts and input fixtures. Run the exact script from the
+installed Finder Quick Action. The optional CLI harness and the headless
+suite exercise different entry points.
+[Candidate and publication commands](CONTRIBUTING.md#qualify-and-publish-a-release)
+
+- **Installation, update and uninstall.** Follow the installation guide in a
+  disposable shortcut. Verify the JXA checksum and confirm the build ID
+  in the action. Replace the previous script in the same shortcut and check
+  the build ID, Finder integration, keyboard shortcut and saved settings. On
+  removal, confirm the Finder entry and keyboard shortcut are gone and saved
+  preferences have been cleared. Check the no-saved-settings case separately.
+- **Finder inputs.** Check one file, folder, package, alias to a file, alias to
+  a folder, a symbolic link as Finder delivers it, a shared-folder selection,
+  a refused multiple selection and a no-input run. Check the options, Cancels,
+  and the shell's physical working directory against the
+  [input table](README.md#what-opens-where). Also check a dangling alias can
+  open where it is without resolving its target.
+- **Terminal apps.** For every app in Settings, record the installed version
+  and reach the exact shell working directory in both a cold start and an
+  already-running app. Include literal dollar, backtick, tilde and percent
+  spellings where the app allows them. Verify any documented refusal. Check
+  modes `100`, `300` and `500` against the known app constraints.
+- **Protected folders.** Where you can change privacy grants for testing,
+  grant both Shortcuts and the terminal access to a protected fixture, then
+  measure each app with its grant disabled independently. Exercise an
+  invocation that reaches the denied operation. Record the available error
+  domain and code and whether the terminal starts in the requested folder.
+  Check that the remedy describes the denied access and that completion
+  reports a handoff.
+- **Settings and diagnostics.** Check direct recovery on an unusable setup.
+  Check that Use saves, Back discards the draft, and Done closes Settings.
+  Check the build identifier, then preview and explicitly copy diagnostics.
+  Use synthetic file and app paths and a synthetic invalid setting to verify
+  those values are omitted from the copied text.
+- **Accessibility.** Check Return, Esc, the Quick Action's shortcut and Full
+  Keyboard Access. Check VoiceOver order for a path with right-to-left text
+  and ASCII digits. Check that long path alerts and choices remain readable
+  in light and dark appearance and with larger text.
+
+Use the template from `node tools/verify-finder.mjs --template` to record
+what passed. Include the candidate commit and JXA digest from the hosted
+report. Use `sw_vers`, `uname -m`, the Shortcuts version and each tested
+terminal version for the environment. Keep personal paths and raw settings
+out of the report. The resulting `finder-acceptance.json` is a maintainer
+attestation, and `native-macos.json` is the hosted automated report.
 
 ## Verification limits
 
-The script targets macOS 12.3. Hosted headless checks run on macOS 15 ARM64.
-The release report identifies the measured OS build and exercised scope.
-Native compatibility at the 12.3 floor remains unmeasured. To qualify that
-floor, build the JXA artifact on a host that supports the [pinned Node toolchain](CONTRIBUTING.md#build-from-a-checkout)
-and transfer it to a Mac or VM running macOS 12.3. On that host, verify the
-artifact digest, compile
-it with osacompile, and exercise the Finder Quick Action, settings, aliases,
-and real shell working directories. Record the OS build, architecture,
-artifact digest and exercised scope with the report.
-[Quality workflow](.github/workflows/quality.yml) · [Release assets](https://github.com/resoltico/TermAtTarget/releases/latest)
+The language and API target is macOS 12.3. Hosted headless checks run on
+macOS 15 Apple silicon. The release's two reports identify the macOS and
+architecture actually used for their respective checks. The oldest macOS
+version that has passed the logged-in checks is the oldest qualified for
+that release. Native compatibility at the language floor and on other
+architectures depends on running the same checks there.
 
-Hosted automation checks the action through JXA. The Finder harness and
-dialog, terminal and Accessibility modes require an interactive macOS session.
-The acceptance steps above cover the installed Quick Action, settings and
-accessibility behaviour that a hosted run leaves open. Terminal app profiles
-and startup commands can independently change the directory. Older JavaScript
-engines can escape more characters because their emoji data differs. The full
-Ideographic Variation Database is outside the bundled data.
+Terminal app profiles and startup commands can independently change the
+working directory. Older JavaScript engines can escape more characters if
+their emoji data differs. The full Ideographic Variation Database is outside
+the bundled data.
+[Quality workflow](.github/workflows/quality.yml) · [Release workflow](.github/workflows/release.yml) · [Release assets](https://github.com/resoltico/TermAtTarget/releases/latest)
 
-[Security and data boundaries](SECURITY.md) explains the time between
+[Security and data boundaries](SECURITY.md) explains the interval between
 filesystem validation and application handoff.

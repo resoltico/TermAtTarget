@@ -13,12 +13,12 @@ copies an object or resolves its alias, the action receives the transformed
 input. Check the input path on the actual host when diagnosing selection
 problems. [Direct-input setup](INSTALL.txt)
 
-The action checks the final folder before handing it to the terminal app.
-The path can retain its selected spelling even when validation traverses a
-symbolic link. When the action follows a Finder alias, it resolves the alias’s
-bookmark one hop at a time without UI or volume mounting. Opening the folder
-containing an alias avoids resolving its target. Operations on an already
-mounted filesystem can still block.
+The action applies the selection rule before resolving the destination to a
+physical directory. It checks that an approved destination still resolves to
+the same directory before handing off that physical path. When it follows a
+Finder alias, it resolves the bookmark one hop at a time without UI or volume
+mounting. Opening the folder containing an alias avoids resolving its target.
+Operations on an already mounted filesystem can still block.
 
 Questions and alerts display paths using the escaping rules in
 `src/core/present.js`. Alerts keep the full path and visibly escape controls
@@ -27,47 +27,52 @@ for reading order. The filesystem and launcher receive the path itself.
 
 ## Launch and permissions
 
-The launcher passes the destination as a distinct argument to the macOS
-`open` helper through NSTask. The app bundle identifier comes from
-`src/runtime/executables.js`. The core refuses paths a supported app is
-known to reinterpret and folders the selected app requires read access to but
-cannot read. [Terminal folder constraints](README.md#settings)
+The runtime resolves a terminal's bundle identifier to an application URL
+and verifies the expected Apple or vendor signing identity. It sends a
+directory file URL to that specific application through AppKit with running
+application substitution disabled. The action passes no shell command and
+starts no helper process. The signature check and handoff are separate
+operations, so concurrent changes after verification still matter. The
+core checks the handoff path against known terminal constraints.
+[Terminal folder constraints](README.md#settings)
 
-`src/runtime/supervise.js` bounds the wait on a monotonic clock and stops the
-helper through its task object. An unconfirmed request may still reach the
-app. Each action run makes at most one open request. The failure alert
-identifies the exit status or signal when available. If the result is
-unconfirmed, it reports when the command may still be running.
+Each action run makes at most one request. It waits up to 10 seconds for
+the AppKit completion using a monotonic clock. An unconfirmed request may
+still reach the app. A successful completion reports handoff. The terminal
+app still opens the directory by path after validation, so another process
+can rename, remove or replace it in that interval. Terminal profiles and
+startup commands can affect the working directory.
 
-The terminal app receives a path after validation. Another process can
-rename, remove or replace the folder in that interval. A successful
-helper exit confirms the handoff to macOS. The terminal's profile and
-startup commands can still affect the shell's working directory. Ordinary filesystem
-permissions and Shortcuts access controls apply throughout. The access
-denial alert points to the item's permissions in Finder's Get Info and,
-for protected folders, to the access Shortcuts has been given. Foundation
-can reach a path-length limit while resolving a path, including during
-symbolic-link expansion. The refusal shows the path supplied to the
-failing filesystem operation.
+The action can check filesystem access as the Shortcuts host. The terminal
+has its own Files & Folders grants. For denial, check the item's permissions
+in Finder's Get Info and the relevant app's protected-folder grants. A
+path-length refusal shows the path supplied to the failing filesystem
+operation, including during symbolic-link expansion.
 
 ## Local state
 
 The preferences domain documented in [INSTALL.txt](INSTALL.txt) is the
-action's only persistent state. The source gate flags known filesystem-writing
+action's only persistent state. Other processes running as your user can
+change these preferences. Every handoff still checks the terminal's identity.
+The source gate flags known filesystem-writing
 call names and confines direct NSUserDefaults references to
 `src/runtime/preferences.js`. Each run reads settings once and handles
-its own request. Saving a setting writes its key individually.
+its own request. Saving a setting writes its key individually. Copy
+Diagnostics writes a previewed, redacted record to the clipboard when
+requested. Clipboard managers and system clipboard features can access it.
 
 ## Provenance
 
 For a release script, verify the GitHub build attestations for the script
 and manifest against the project repository, then use the manifest to check
-the script's bytes. A local build also generates a checksum manifest.
+the script's bytes. A local build also generates a checksum manifest. The build
+identifier shown by the running shortcut is diagnostic and editable with the
+script.
 [Verification commands](INSTALL.txt)
 
 ## Reporting
 
 Use [GitHub's private vulnerability reporting](https://github.com/resoltico/TermAtTarget/security/advisories/new).
-Include the script's SHA-256 checksum, the macOS and Shortcuts versions,
+Include the release checksum, build identifier, macOS and Shortcuts versions,
 how the action was invoked, and a minimal reproduction with synthetic
-filenames, alias targets and paths.
+filenames, alias targets and paths. Review any copied diagnostics before sharing.

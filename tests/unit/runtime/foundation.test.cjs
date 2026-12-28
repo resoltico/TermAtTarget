@@ -16,6 +16,7 @@ test("each filesystem question is answered through the bridge it was made with",
     const files = createFoundation(bridge);
 
     assert.deepEqual(files.inspect("/App.app"), { kind: "directory" });
+    assert.equal(files.directoryFacts("/App.app").identity, "17:1152921500311879705");
     assert.equal(files.resolveAlias("/alias"), "/folder");
     assert.equal(files.readLink("/symlink"), "file");
     assert.equal(files.canRead("/folder"), true);
@@ -29,7 +30,7 @@ test("the filesystem adapter exposes file access and supplies package metadata",
     assert.equal(files.isPackage("/App.app"), true);
     assert.equal(files.isPackage("/folder"), false);
     assert.deepEqual(Object.keys(files).sort(), [
-        "canEnter", "canRead", "home", "inspect", "isPackage", "readLink", "resolveAlias"
+        "canEnter", "canRead", "directoryFacts", "home", "inspect", "isPackage", "readLink", "resolveAlias"
     ]);
 });
 

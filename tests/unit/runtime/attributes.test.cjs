@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { inspect, isPackage, attributes, fileType, resourceBoolean } = require("../../../src/runtime/attributes.js");
+const { inspect, directoryFacts, isPackage, attributes, fileType, resourceBoolean } = require("../../../src/runtime/attributes.js");
 const { fakeFoundation, box, nativeError, nil } = require("./fake-foundation.cjs");
 
 test("files, folders, aliases, links and special files are told apart", () => {
@@ -17,7 +17,7 @@ test("files, folders, aliases, links and special files are told apart", () => {
     assert.deepEqual(inspect(bridge, "/App.app"), { kind: "directory" });
     assert.deepEqual(inspect(bridge, "/alias"), { kind: "alias" });
     assert.deepEqual(inspect(bridge, "/file"), { kind: "file" });
-    assert.deepEqual(inspect(bridge, "/socket"), { kind: "file" });
+    assert.deepEqual(inspect(bridge, "/socket"), { kind: "special" });
     assert.deepEqual(inspect(bridge, "/symlink"), { kind: "symlink" });
 });
 
@@ -126,4 +126,12 @@ test("only a Cocoa permission denial is classified", () => {
             kind, params: { operation: "inspect", path: "/entry", domain, code: Number(code), description: "synthetic failure" }
         });
     }
+});
+
+test("directory identity preserves both Foundation numbers without rounding them", () => {
+    const { bridge } = fakeFoundation({ "/identity-missing": { type: "directory", inode: null } });
+
+    assert.deepEqual(directoryFacts(bridge, "/folder"), { kind: "directory", identity: "17:1152921500311879705" });
+    assert.deepEqual(directoryFacts(bridge, "/identity-missing"), { kind: "directory", identity: null });
+    assert.deepEqual(directoryFacts(bridge, "/file"), { kind: "other" });
 });

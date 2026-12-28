@@ -2,7 +2,7 @@
 
 ## Build from a checkout
 
-Use Git, the Node version in `.node-version`, and the npm version declared by
+Use Git, the Node version in `.node-version` and the npm version declared by
 `packageManager` in `package.json`. From the checkout, install dependencies
 with the declared npm version and build the script.
 
@@ -63,12 +63,13 @@ Unicode lookup tests.
 
 ## Source layout
 
-The Shortcuts adapter counts items before reading the single selection. The
-portable core decides what to open. `src/core/paths.js` takes path text
+The Shortcuts adapter decodes the host input. The portable core decides
+what to open, including whether several selected files share one destination.
+`src/core/paths.js` takes path text
 at the input boundary and preserves the directory requirement of a trailing
 slash. `src/core/resolve.js` validates the physical directory through filesystem
-facts supplied by the runtime. The launch port takes the terminal and path
-as one request. `src/core/outcome-definitions.js` declares refusals, faults
+facts supplied by the runtime. The launch port takes the terminal and physical
+path as one request. `src/core/outcome-definitions.js` declares refusals, faults
 and their report composition and remedies. `src/core/messages.js` supplies
 English wording with named parameters. Its renderer takes an explicit locale
 and falls back to English. `src/core/questions.js` declares each question and
@@ -78,8 +79,8 @@ ones require an installed app.
 The runtime implements Foundation access, preferences, terminal launching
 and Standard Additions dialogs. `src/runtime/shortcuts-input.js` owns the
 Shortcuts input envelope. The host converts Shortcuts items and folder chooser
-results to path text before calling the workflow. The process supervisor
-reports native failures through the Objective-C bridge. `src/runtime/entry.js`
+results to path text before calling the workflow. The terminal adapter
+verifies the receiving app and hands off one directory URL through AppKit. `src/runtime/entry.js`
 exports `run` and returns an empty list to Shortcuts.
 `src/core/failure-report.js` supplies refusal and fault wording for the runtime
 to show. The native suite uses a separate entry in `tests/integration/entry.cjs`
@@ -89,15 +90,15 @@ The module graph is discovered from `src/`. It requires literal relative
 imports, forbids core dependencies on the runtime and rejects cycles. The
 bundle must reach every source module.
 
-To add a terminal app, add its identifier, name and path capabilities to
-`src/core/vocabulary.js` and its bundle identifier to
-`src/runtime/executables.js`. Add catalog entries only when the app needs
-specific wording. Run the native suite with `--terminal` and the app installed.
-Verify the exact working directory, including paths containing `$NAME`,
-`$(...)`, backticks and `~`. Record expansions the app performs and express
-the applicable path restrictions in the core. Test search-only, write-and-search
-and read-and-search folders (modes `100`, `300` and `500`). Record whether the
-shell reaches each folder and set the app's capabilities from those results.
+Adding a terminal requires a vendor-signed app and delivery to the verified
+recipient. Declare the core vocabulary and path capabilities in
+`src/core/vocabulary.js`. Put bundle identity, signer and delivery in the
+runtime adapter. Test the actual shell's working directory with the app
+closed and already running, a path containing `$NAME`, `$(...)`, backticks,
+`~` and a literal percent sequence, and folders with modes `100`, `300` and
+`500`. Measure protected-folder access for Shortcuts and the app separately.
+Add the app only when the path behavior is understood and qualifying evidence
+covers its supported version. [Release acceptance](QA.md#interactive-acceptance)
 
 ## Unicode data
 
@@ -114,46 +115,53 @@ engine in macOS 12.3. The generated script carries the AGPL version 3 only
 notice, matching source address, macOS floor and Unicode data notice.
 Local builds include the abbreviated source commit in the version and mark dirty
 checkouts. Builds from source archives identify that origin and mark the version
-tag link as approximate. The release workflow sets
-`TERM_AT_TARGET_RELEASE_TAG` from the ref for every job. Rendering requires
-that value to match the package version's tag.
+tag link as approximate. Candidate and publication jobs use the same release
+version input in `TERM_AT_TARGET_RELEASE_TAG`. Rendering requires that value
+to match the package version's tag.
 
 The release includes the paste-ready script and its checksum manifest,
-plain-text `INSTALL.txt`, [LICENSE](LICENSE), the native qualification report,
-and a source archive with its checksum from the same commit.
+plain-text `INSTALL.txt`, [LICENSE](LICENSE), the hosted macOS report, the
+logged-in Finder acceptance record, and a source archive with its checksum.
+GitHub Actions builds and publishes the assets to GitHub Releases. Users
+create the Quick Action locally in Shortcuts.
 
-## Releasing
+## Qualify and publish a release
 
-Update the version in `package.json`. With the pinned npm version, run
-`npm install --package-lock-only --ignore-scripts`. Update the heading and
-version-specific source link in `INSTALL.txt` and move the release's bullets
-from Unreleased into one dated section in `CHANGELOG.md`. The gate checks
-that the declared versions agree.
+1. Update `package.json`. With the pinned npm version, run
+   `npm install --package-lock-only --ignore-scripts`. Update the version
+   and source link in `INSTALL.txt`. Finalize the dated `CHANGELOG.md`
+   section in the commit intended for publication. Work in progress can
+   keep its changes in Unreleased.
+2. With the workflow on the default branch, dispatch a candidate from the
+   release commit's branch with publication off. For example:
 
-Pushing `v<version>` for the release commit starts the release workflow.
-The workflow qualifies the tagged source, reproduces the build, and
-publishes the attested files. Its prerequisites are:
+   ```sh
+   gh workflow run release.yml --ref main -f release_tag=v4.0.0
+   ```
 
-- **The tag names the version the repository declares**, and that version has
-  exactly one dated section in `CHANGELOG.md`.
-- **Portable and native results are required.** Linux runs the portable gate
-  with the pinned actionlint binary. macOS builds, runs the native suite and
-  records its OS build, architecture, scope, source commit and artifact hash.
-  The publishing job verifies that evidence again.
-- **The build is reproducible.** The macOS job builds and qualifies the
-  artifact. A separate Ubuntu job with read-only contents permissions
-  rebuilds the same commit and compares the script and manifest byte for byte.
-- **The tag still points at the commit being built** when the publishing job
-  runs, and every asset's attestation verifies before it is published.
+3. After the candidate passes, download its `qualified-release` artifact
+   from the GitHub Actions run. Use the `dist` files and the commit and
+   digest from the hosted report for the
+   [logged-in Finder acceptance](QA.md#interactive-acceptance). Save the
+   completed JSON as `finder-acceptance.json`.
+4. Push the release tag on that exact commit, then dispatch the workflow
+   from the tag with publication enabled. For example:
 
-The workflow reads release notes from `CHANGELOG.md`. Its publishing job
-runs scripts that use only Node's built-ins and modules in the checkout.
-`tests/repo/entry-points.test.cjs` checks that dependency boundary.
+   ```sh
+   gh workflow run release.yml --ref v4.0.0 -f release_tag=v4.0.0 \
+     -f publish=true -F finder_acceptance=@finder-acceptance.json
+   ```
+
+Publication requires a matching tag, the dated changelog section for that
+version, passing portable and hosted macOS checks, and a read-only Ubuntu
+rebuild that matches the JXA and manifest. The publishing job checks the
+acceptance record's commit, digest and scope against those same bytes. It
+attests each asset and checks that the tag still points to the built commit.
+Its scripts use only Node's built-ins and modules in the checkout.
 
 `npm run package` archives the last commit with `git archive` and writes a
 SHA-256 checksum. Git uses the commit time for archive entries. Commit any
-source changes before packaging them. The release workflow runs the same
-command on the tagged commit.
+source changes before packaging them.
 
 ## Bumping Node and npm
 

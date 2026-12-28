@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### Action required
+
+- If Settings shows an unverified terminal app, select a verified app or install the vendor-signed build. The action verifies the receiving app's identity.
+- Use the physical working-directory path in workflows that depend on the spelling of a symlinked destination. The action resolves the chosen directory before handoff.
+
+### Changes
+
+- Select several ordinary files in one containing folder to confirm a single handoff there.
+- Open Settings directly after a setup refusal. Settings shows the running build, and failure alerts offer a preview of redacted diagnostics you can copy.
+- Update the script inside the existing Finder Quick Action. The install guide separates first-time setup, in-place updates and removal.
+
+### Fixed
+
+- Refuse a destination that changes while its confirmation is open. The handoff passes the same physical path that was validated.
+- Explain separate Shortcuts and terminal Files & Folders access. A successful handoff means macOS accepted the request.
+
+### Contributors
+
+- Use Node 26.15.1 or later to build and check the project.
+- Re-paste the current loader into optional Shortcuts QA fixtures. The loader reads test artifacts from a private per-user staging directory.
+- Qualify the exact GitHub-built candidate in Finder before publishing. Release assets include the logged-in acceptance record and the hosted macOS report.
+
 ## [3.1.0] - 2026-12-06
 
 - Apply one 32-hop limit to Finder aliases, symbolic links, mixed chains, and links in path prefixes. Name the selected path when the limit is reached.

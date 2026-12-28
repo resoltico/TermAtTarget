@@ -217,17 +217,19 @@ test("a link is read before the budget is spent on it", () => {
     assert.throws(() => resolveTarget("/a0", io), (error) => error === failure);
 });
 
-test("the validated destination is a physical directory with searchable original spelling", () => {
+test("the validated destination is the physical directory and its exact identity", () => {
     const entries = { "/work/alias": { kind: "alias" }, "/work/link": link("folder"), "/work/folder": directory };
     const io = fixture(entries);
 
-    validateDirectory("/work/link", io, terminalApp("terminal"));
-    assert.deepEqual(io.events.at(-1), ["validate", "/work/link"]);
+    assert.deepEqual(validateDirectory("/work/link", io, terminalApp("terminal")), {
+        source: "/work/link", path: "/work/folder", identity: "/work/folder"
+    });
+    assert.deepEqual(io.events.at(-1), ["validate", "/work/folder"]);
     assert.throws(() => validateDirectory("/work/alias", io, terminalApp("terminal")),
         { kind: "destinationGone", params: { path: "/work/alias" } });
     assert.equal(io.events.some(([name]) => name === "resolveAlias"), false);
     assert.throws(() => validateDirectory("/work/link", fixture(entries, { canEnter: () => false }), terminalApp("terminal")),
-        { kind: "destinationNotEnterable", params: { path: "/work/link" } });
+        { kind: "destinationNotEnterable", params: { path: "/work/folder" } });
 });
 
 test("validating a destination gives its physical walk the full link budget", () => {

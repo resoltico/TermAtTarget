@@ -22,12 +22,11 @@ const APP = {
 function outcomeSamples(operations) {
     const sample = {
         ...DETAILS, native: DETAILS, terminal: "terminal", setting: "folder", saved: "unknown",
-        termination: "exit", seconds: 10, question: "start", remedy: "rerunStay", cause: null, stopped: true, pid: null, cleanup: []
+        reason: "timeout", seconds: 10, question: "start", remedy: "rerunStay", appPath: "/Applications/Terminal.app"
     };
 
     return [
-        sample, { ...sample, remedy: "none" }, { ...sample, remedy: "settingsStay" }, { ...sample, termination: "signal" }, { ...sample, native: { ...DETAILS, path: "/target" } },
-        { ...sample, stopped: false, pid: 12 }, { ...sample, stopped: false, cause: { failure: "Lost" }, cleanup: ["Failed"] },
+        sample, { ...sample, remedy: "none" }, { ...sample, remedy: "settingsStay" }, { ...sample, reason: "completion" }, { ...sample, native: { ...DETAILS, path: "/target" } },
         ...Object.values(operations).map((operation) => ({ ...sample, operation, description: null }))
     ];
 }
@@ -55,10 +54,11 @@ function renderOutcomes() {
 function renderLocationQuestions(dialogs) {
     const { folderQuestion, linkQuestion } = require("../../../src/core/questions.js");
     const { refuse } = require("../../../src/core/outcomes.js");
-    const { LINK } = require("../../../src/core/vocabulary.js");
+    const { FOLDER, LINK } = require("../../../src/core/vocabulary.js");
     const files = { home: () => "/", isPackage: (path) => path.endsWith(".app") };
 
-    dialogs.ask(folderQuestion("/work/folder", null, "Terminal", files));
+    dialogs.ask({ ...folderQuestion("/work/folder", null, "Terminal", files),
+        previews: [{ answer: FOLDER.INSIDE, path: "/physical" }] });
     for (const kind of ["alias", "symlink"]) {
         dialogs.ask(folderQuestion("/work/Example.app", kind, "Terminal", files));
         const asked = linkQuestion("/work/link", kind, "Terminal", files);
@@ -73,34 +73,60 @@ function renderLocationQuestions(dialogs) {
 }
 
 function renderQuestions() {
-    const { startQuestion } = require("../../../src/core/questions.js");
+    const { startQuestion, groupQuestion } = require("../../../src/core/questions.js");
     const { SETUP } = require("../../../src/core/vocabulary.js");
     const { createQuestions } = require("../../../src/runtime/questions.js");
-    const dialogs = createQuestions(APP, SOURCE_LOCALE);
+    const dialogs = createQuestions(APP, SOURCE_LOCALE, "4.0.0");
 
     for (const setup of Object.values(SETUP)) {
         dialogs.ask(startQuestion("Terminal", setup));
     }
 
     dialogs.chooseFolder("Terminal");
+    dialogs.ask(groupQuestion("/work", "Terminal"));
     renderLocationQuestions(dialogs);
 }
 
 function renderSettings() {
-    const { KEYS, SETTINGS } = require("../../../src/core/settings.js");
+    const { SETTINGS } = require("../../../src/core/settings.js");
     const { createSettingsScreen } = require("../../../src/runtime/settings-screen.js");
-    const screen = createSettingsScreen(APP, SOURCE_LOCALE);
-
-    screen.pickSetting([
-        ...KEYS.map((key) => ({ key, value: SETTINGS[key].initial, available: true })),
-        { key: "terminal", value: "ghostty", available: false },
-        { key: "folder", value: null, saved: new Date(0) },
-        { key: "link", value: null, saved: new Uint8Array() }
-    ]);
+    const spareRows = [{ key: "terminal", value: "ghostty", app: { kind: "missing" } },
+        { key: "terminal", value: "kitty", app: { kind: "unverified", path: "/Applications/kitty.app" } },
+        { key: "folder", value: null, saved: new Date(0), app: null },
+        { key: "link", value: null, saved: new Uint8Array(), app: null }];
 
     for (const [key, { values, initial }] of Object.entries(SETTINGS)) {
-        screen.pickValue(key, values, initial);
+        const app = { ...APP, chooseFromList(items) { return items.length > 4 ? [items[0]] : false; } };
+        let once = true;
+        const appStatus = key === "terminal" ? { kind: "verified", path: "/Applications/Terminal.app" } : null;
+        const launch = createSettingsScreen(app, SOURCE_LOCALE, "4.0.0");
+
+        launch({ rows() {
+            const first = once;
+            once = false;
+            return first ? [{ key, value: initial, app: appStatus }, ...spareRows] : [{ key, value: initial, app: appStatus }];
+        }, choices: () => ({ key, values, current: initial }) });
     }
+
+    createSettingsScreen(APP, SOURCE_LOCALE)({ rows: () => [{ key: "link", value: "ask", app: null }] });
+}
+
+function renderDiagnostics() {
+    const { createFailureReport } = require("../../../src/runtime/failure-report.js");
+    const { copyDiagnostics } = require("../../../src/runtime/diagnostics.js");
+    const report = createFailureReport({ ...APP, displayAlert: () => ({ buttonReturned: "Copy Diagnostics…" }) }, SOURCE_LOCALE, {
+        build: "4.0.0",
+        copyDiagnostics(error) {
+            const ns = {
+                NSProcessInfo: { processInfo: { operatingSystemVersionString: "27.3.1" } },
+                NSRunningApplication: { currentApplication: { executableArchitecture: 16777228 } },
+                NSPasteboardContentsCurrentHostOnly: 1,
+                NSPasteboard: { generalPasteboard: { prepareForNewContentsWithOptions: () => undefined, setStringForType: () => true } }
+            };
+            copyDiagnostics(APP, { ns, objc: { unwrap: (value) => value } }, { locale: SOURCE_LOCALE, build: "4.0.0" }, error);
+        }
+    });
+    report(new Error("Unexpected."));
 }
 
 test("production message owners render every declared catalog entry", ({ mock }) => {
@@ -122,6 +148,7 @@ test("production message owners render every declared catalog entry", ({ mock })
     renderOutcomes();
     renderQuestions();
     renderSettings();
+    renderDiagnostics();
 
     for (const [catalog, ids] of used) {
         assert.deepEqual([...ids].sort(), Object.keys(catalog[SOURCE_LOCALE]).sort());

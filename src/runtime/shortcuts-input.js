@@ -1,6 +1,6 @@
 "use strict";
 
-const { fault, refuse } = require("../core/outcomes.js");
+const { fault } = require("../core/outcomes.js");
 
 /*
  * What run() was handed, as the items that were selected.
@@ -49,15 +49,10 @@ function readSelection(input, pathOf) {
     const selection = selectionOf(input);
 
     if (selection === null || selection === undefined) {
-        return null;
+        return [];
     }
 
-    const items = Array.isArray(selection) ? selection : [selection];
-    if (items.length > 1) {
-        throw refuse("multipleSelection");
-    }
-
-    return items.length === 0 ? null : pathOf(items[0]);
+    return Array.from(Array.isArray(selection) ? selection : [selection], pathOf);
 }
 
 module.exports = { selectionOf, readSelection };

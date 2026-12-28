@@ -71,11 +71,11 @@ export function assertPinned(file, text) {
 }
 
 const TAG_VARIABLE = "TERM_AT_TARGET_RELEASE_TAG";
-const TAG_FROM_REF = /^\$\{\{[ \t]*github\.ref_name[ \t]*\}\}$/u;
+const TAG_FROM_INPUT = /^\$\{\{[ \t]*inputs\.release_tag[ \t]*\}\}$/u;
 
 function checkReleaseIdentity(workflow, jobs) {
-    if (!TAG_FROM_REF.test(workflow.env?.[TAG_VARIABLE])) {
-        throw new Error(`release.yml must set ${TAG_VARIABLE} from github.ref_name at workflow scope.`);
+    if (!TAG_FROM_INPUT.test(workflow.env?.[TAG_VARIABLE])) {
+        throw new Error(`release.yml must set ${TAG_VARIABLE} from inputs.release_tag at workflow scope.`);
     }
 
     for (const [name, job] of Object.entries(jobs)) {

@@ -1,13 +1,11 @@
 "use strict";
 
 const { selectedPath } = require("./paths.js");
-const { isCancellation, isFault, isRefusal, refuse, withMissingFile } = require("./outcomes.js");
+const { isCancellation, isFault, isRefusal, refuse } = require("./outcomes.js");
 const { askAnswer, startQuestion } = require("./questions.js");
-const { validateDirectory, withLinkLimit } = require("./resolve.js");
-const { destination } = require("./plan.js");
+const { destination, commonDestination } = require("./plan.js");
 const { START, SETUP, terminalApp } = require("./vocabulary.js");
 const { KEYS, knownSetting, settingsFrom } = require("./settings.js");
-const { editSettings } = require("./settings-editor.js");
 
 /*
  * One run: read what was selected and the saved settings, decide where the
@@ -19,7 +17,7 @@ const { editSettings } = require("./settings-editor.js");
  *
  * The host is a set of ports: `files`, the filesystem; `preferences`, the
  * saved settings; `terminals`, the apps; `ask` and `chooseFolder`, the questions; and
- * `settingsScreen`, the settings list.
+ * `openSettings`, the settings editor.
  *
  * Runs are independent apart from the settings: nothing else is written and
  * no state is kept. A cancelled question ends the run quietly; anything else
@@ -31,7 +29,12 @@ function setupOf(saved, terminals) {
         return SETUP.UNRECOGNISED;
     }
 
-    return terminals.isInstalled(knownSetting("terminal", saved.terminal)) ? SETUP.READY : SETUP.MISSING;
+    const { kind } = terminals.status(knownSetting("terminal", saved.terminal));
+    if (kind === "verified") {
+        return SETUP.READY;
+    }
+
+    return kind === "missing" ? SETUP.MISSING : SETUP.UNVERIFIED;
 }
 
 function wantsSettings(saved, host) {
@@ -40,41 +43,42 @@ function wantsSettings(saved, host) {
     return askAnswer(startQuestion(terminal?.name ?? null, setup), host.ask) === START.SETTINGS;
 }
 
-function installed(id, terminals) {
+function verifiedTerminal(id, terminals) {
     const terminal = terminalApp(id);
-
-    if (!terminals.isInstalled(id)) {
+    const { kind, path } = terminals.status(id);
+    if (kind === "missing") {
         throw refuse("terminalMissing", { terminal: id });
+    }
+
+    if (kind !== "verified") {
+        throw refuse("terminalUnverified", { terminal: id, appPath: path });
     }
 
     return terminal;
 }
 
-function open(selection, saved, host) {
+function open(selections, saved, host) {
     const settings = settingsFrom(saved);
-    const terminal = installed(settings.terminal, host.terminals);
+    const terminal = verifiedTerminal(settings.terminal, host.terminals);
     const request = { ask: host.ask, chooseFolder: () => host.chooseFolder(terminal.name) };
-    const path = destination(selection, settings, host.files, request);
-
-    const subject = selection?.path ?? path;
-
-    withLinkLimit(subject, () => withMissingFile(() => validateDirectory(path, host.files, terminal, subject),
-        (native) => refuse("destinationMissing", { path, native })));
+    const path = selections.length > 1
+        ? commonDestination(selections, terminal, host.files, request.ask)
+        : destination(selections[0] ?? null, settings, host.files, request);
     const openRequest = { terminal: terminal.id, path };
     host.terminals.launch(openRequest);
-    return { kind: "opened", ...openRequest };
+    return { kind: "handedOff", ...openRequest };
 }
 
-function runSelection(text, host) {
-    const selection = text === null ? null : selectedPath(text);
+function runSelection(input, host) {
+    const selections = input.map(selectedPath);
     const saved = host.preferences.load();
 
-    if (selection === null && wantsSettings(saved, host)) {
-        editSettings(saved, host.settingsScreen, host.preferences, host.terminals);
+    if (selections.length === 0 && wantsSettings(saved, host)) {
+        host.openSettings(saved);
         return { kind: "settingsClosed" };
     }
 
-    return open(selection, saved, host);
+    return open(selections, saved, host);
 }
 
 function filesystemRefusal(error) {

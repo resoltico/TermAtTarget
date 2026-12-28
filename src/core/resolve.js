@@ -1,6 +1,6 @@
 "use strict";
 
-const { refuse, fault, isFault } = require("./outcomes.js");
+const { refuse, fault, isFault, withMissingFile } = require("./outcomes.js");
 const { checkPathText, absolutePath, parentPath } = require("./paths.js");
 
 // Darwin sys/param.h MAXSYMLINKS. On macOS 27.2.1 (2026-12-06), 32 hops
@@ -142,24 +142,6 @@ function folderConstraint(path, files, terminal) {
     return null;
 }
 
-/*
- * Validate the physical directory while preserving the selected spelling for
- * the handoff and the permission check. Aliases are files on this walk.
- */
-function validateDirectory(path, files, terminal, selected = path) {
-    const physical = physicalPath(path, files, { links: 0, selected });
-
-    if (files.inspect(physical).kind !== "directory") {
-        throw refuse("destinationGone", { path });
-    }
-
-    const failure = folderConstraint(path, files, terminal);
-
-    if (failure !== null) {
-        throw failure;
-    }
-}
-
 // Foundation can encounter the kernel limit before the component walker starts.
 function withLinkLimit(selected, action) {
     try {
@@ -173,4 +155,44 @@ function withLinkLimit(selected, action) {
     }
 }
 
-module.exports = { physicalPath, resolveTarget, validateDirectory, folderConstraint, withLinkLimit, MAX_LINKS };
+function observeDirectory(source, files, selected) {
+    return withLinkLimit(selected, () => withMissingFile(() => {
+        const path = physicalPath(source, files, { links: 0, selected });
+        const facts = files.directoryFacts(path);
+
+        if (facts.kind !== "directory") {
+            throw refuse("destinationGone", { path });
+        }
+
+        if (facts.identity === null) {
+            throw refuse("destinationIdentityUnavailable", { path });
+        }
+
+        return { source, path, identity: facts.identity };
+    }, (native) => refuse("destinationMissing", { path: source, native })));
+}
+
+function assertFolderConstraint(path, files, terminal) {
+    const failure = folderConstraint(path, files, terminal);
+    if (failure !== null) {
+        throw failure;
+    }
+}
+
+function validateDirectory(source, files, terminal, selected = source) {
+    const candidate = observeDirectory(source, files, selected);
+    assertFolderConstraint(candidate.path, files, terminal);
+    return candidate;
+}
+
+function confirmDirectory(approved, files, terminal, selected) {
+    const current = observeDirectory(approved.source, files, selected);
+    if (current.path !== approved.path || current.identity !== approved.identity) {
+        throw refuse("destinationChanged", { path: approved.path });
+    }
+
+    assertFolderConstraint(current.path, files, terminal);
+    return current.path;
+}
+
+module.exports = { physicalPath, resolveTarget, validateDirectory, confirmDirectory, folderConstraint, withLinkLimit, MAX_LINKS };

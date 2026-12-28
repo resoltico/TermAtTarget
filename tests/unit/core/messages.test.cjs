@@ -19,6 +19,6 @@ test("a message needs its exact named parameters", () => {
     assert.throws(() => render("en", "terminalMissing.summary", Object.create({ terminal: "Ghostty" })), /Missing parameter terminal/u);
     assert.throws(() => render("en", "terminalMissing.summary", { terminal: "Ghostty", path: "/x" }),
         /^TypeError: Unused parameter for message terminalMissing.summary$/u);
-    assert.equal(render("en", "launchFailed.exit", { terminal: "kitty", path: "/Test", code: 42 }),
-        "kitty couldn't be opened at /Test. The open command exited with status 42. Check that kitty opens on its own.");
+    assert.equal(render("en", "launchFailed.message", { terminal: "kitty", path: "/Test", domain: "AppKit", code: 42 }),
+        "macOS couldn't hand /Test to kitty (AppKit 42). Check that kitty opens on its own. For a protected folder, check kitty's access in Files & Folders.");
 });
