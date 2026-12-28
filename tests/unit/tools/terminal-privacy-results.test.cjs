@@ -1,0 +1,30 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const load = () => import("../../integration/terminal-privacy/results.mjs");
+
+const readable = { exactCwd: true, consent: null, exitCode: 0, readExactSentinel: true };
+const timedOut = { exactCwd: false, consent: null, timedOut: true };
+const denied = { exactCwd: true, consent: "Don't Allow", exitCode: 1, deniedRead: true };
+const allowed = { ...readable, consent: "Allow" };
+
+test("only measured independent consent qualifies both terminal states", async () => {
+    const { privacyStatus } = await load();
+
+    assert.equal(privacyStatus({ deny: denied, allow: allowed }), "qualified");
+    assert.equal(privacyStatus({ deny: readable, allow: readable }), "consentUnavailable");
+    assert.equal(privacyStatus({ deny: { ...readable, consent: "Don't Allow" }, allow: allowed }), "failed");
+    assert.equal(privacyStatus({ deny: denied, allow: { ...allowed, exactCwd: false } }), "failed");
+});
+
+test("a missing handoff is unavailable only if the independent macOS control also fails", async () => {
+    const { needsNativeControl, privacyStatus } = await load();
+    const missing = { deny: timedOut, allow: timedOut };
+
+    assert.equal(needsNativeControl(missing), true);
+    assert.equal(needsNativeControl({ deny: timedOut, allow: allowed }), false);
+    assert.equal(privacyStatus({ ...missing, nativeControlCwd: false }), "nativeHandoffUnavailable");
+    assert.equal(privacyStatus({ ...missing, nativeControlCwd: true }), "failed");
+    assert.equal(privacyStatus(missing), "failed");
+});
