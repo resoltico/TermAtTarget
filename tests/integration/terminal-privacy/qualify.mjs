@@ -6,12 +6,12 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { shellAt } from "../terminal-cwd.mjs";
+import { sentinel } from "./fixture.mjs";
 
 const [candidate, reportPath, fixture] = process.argv.slice(2);
 const { CANDIDATE_COMMIT: sourceCommit } = process.env;
 assert.match(sourceCommit ?? "", /^[0-9a-f]{40}$/u, "The privacy report requires the qualified candidate commit.");
 const work = await realpath(await mkdtemp(path.join(tmpdir(), "terminal-privacy-")));
-const marker = "Synthetic Term At Target privacy fixture\n";
 const prefs = "com.resoltico.TermAtTarget";
 const appCases = [
     { id: "ghostty", name: "Ghostty", bundle: "com.mitchellh.ghostty" },
@@ -79,7 +79,7 @@ async function observeRead(directory, app, decision) {
     const [content, error] = await Promise.all(["read-body", "read-error"]
         .map((file) => readFile(path.join(directory, file), "utf8")));
 
-    return { consent, exitCode: Number(observed.trim()), readExactSentinel: content === marker,
+    return { consent, exitCode: Number(observed.trim()), readExactSentinel: content === sentinel,
         deniedRead: /Operation not permitted|Permission denied/u.test(error) };
 }
 
@@ -139,7 +139,7 @@ const shellHook = [
     "tat_privacy_probe"
 ].join("\n");
 
-assert.equal(await readFile(fixture, "utf8"), marker, "The mounted fixture must be readable by the test controller.");
+assert.equal(await readFile(fixture, "utf8"), sentinel, "The mounted fixture must be readable by the test controller.");
 call("/usr/bin/defaults", ["write", prefs, "folder", "-string", "inside"]);
 await appendFile(path.join(homedir(), ".zshenv"), `\n${shellHook}\n`);
 await appendFile(path.join(homedir(), ".zshrc"), "\nautoload -Uz add-zsh-hook\nadd-zsh-hook precmd tat_privacy_probe\n");
