@@ -135,11 +135,13 @@ installed Finder Quick Action. The optional CLI harness and the headless
 suite exercise different entry points.
 [Candidate and publication commands](CONTRIBUTING.md#qualify-and-publish-a-release)
 
-- **Installation, update and uninstall.** Follow the installation guide in a
-  disposable shortcut. Verify the JXA checksum and confirm the build ID
-  in the action. Replace the previous script in the same shortcut and check
-  the build ID, Finder integration, keyboard shortcut and saved settings. On
-  removal, confirm the Finder entry and keyboard shortcut are gone and saved
+- **Installation, update and uninstall.** Follow the README's public install
+  link and check that the release page offers both the JXA and its matching
+  guide. Follow the candidate's own guide in a disposable shortcut. Verify the
+  checksum before copying the JXA as text, then confirm the build ID in the
+  action. Replace the previous script in the same shortcut and check its build
+  ID, Finder integration, keyboard shortcut and saved settings. On removal,
+  confirm the Finder entry and keyboard shortcut are gone and saved
   preferences have been cleared. Check the no-saved-settings case separately.
 - **Finder inputs.** Check one file, folder, package, alias to a file, alias to
   a folder, a symbolic link as Finder delivers it, a shared-folder selection,

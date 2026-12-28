@@ -48,7 +48,7 @@ test("asked, the answer decides, and the question says the folder was selected",
 
     assert.equal(destination(selected("/work"), DEFAULTS, ...ports(io)), "/work");
     assert.deepEqual(asked(io, "folder")[0], {
-        id: "folder", params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}work\u{2069}", parent: "/" },
+        id: "folder", home: "/Users/test", params: { terminal: "Terminal", via: null, subject: "folder", name: "\u{2068}work\u{2069}", parent: "/" },
         answers: ["parent", "inside"], usual: "inside", previews: []
     });
 

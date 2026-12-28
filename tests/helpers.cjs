@@ -1,5 +1,7 @@
 "use strict";
 
+const { posix } = require("node:path");
+
 /*
  * A host for the portable core, over a filesystem described as data.
  *
@@ -13,6 +15,24 @@
 const NOTHING_SAVED = Object.freeze({ terminal: null, folder: null, link: null });
 const DEFAULTS = Object.freeze({ terminal: "terminal", folder: "ask", link: "ask" });
 
+function inspectItem(items, path) {
+    if (Object.hasOwn(items, path)) {
+        return items[path];
+    }
+
+    const directory = posix.dirname(path);
+    if (items[directory]?.kind === "directory") {
+        if (path.endsWith("/.")) {
+            return items[directory];
+        }
+        if (path.endsWith("/..")) {
+            return items[posix.dirname(directory)];
+        }
+    }
+
+    throw new Error(`No such item: ${path}`);
+}
+
 // The filesystem half: what an item is, and where a link or alias points.
 function filesystem(items, record) {
     return {
@@ -20,12 +40,7 @@ function filesystem(items, record) {
         isPackage: (path) => items[path]?.package === true,
         inspect(path) {
             record("inspect", path);
-
-            if (!Object.hasOwn(items, path)) {
-                throw new Error(`No such item: ${path}`);
-            }
-
-            return items[path];
+            return inspectItem(items, path);
         },
         directoryFacts(path) {
             record("directoryFacts", path);

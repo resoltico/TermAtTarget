@@ -38,6 +38,12 @@ macOS 15 Apple silicon results and finder-acceptance.json for the actual
 logged-in macOS build, architecture and terminal versions tested for the
 release. Each third-party terminal has its own macOS requirements.
 
+Copy the script as text
+=======================
+
+In TextEdit, choose File > Open and select Term-At-Target.jxa. Choose
+Edit > Select All, then Edit > Copy.
+
 Install the Quick Action
 ========================
 
@@ -52,7 +58,8 @@ Install the Quick Action
    If there's no input to Continue so a run without input shows the start menu.
 4. Add Run JavaScript for Mac Automation. Do not use Run AppleScript or the
    similarly named JavaScript-on-Web-Page action.
-5. Delete the example code. Paste all of Term-At-Target.jxa into the action.
+5. Follow "Copy the script as text". Select all the example code in the
+   action and paste the copied script over it.
 6. In the action's Input control, choose Shortcut Input. Leave this as the
    only action. Querying Finder can bypass the start prompt. Copying or
    converting the input can change its path or resolve an alias.
@@ -67,9 +74,10 @@ Install the Quick Action
 Update an existing Quick Action
 ==============================
 
-Download the new script. Open your existing Term At Target shortcut and
-replace all the code in its Run JavaScript for Mac Automation action.
-Keep the existing action and shortcut to retain your keyboard shortcut.
+Download the new script and follow "Copy the script as text". Open your
+existing Term At Target shortcut. In its Run JavaScript for Mac Automation
+action, select all the old code and paste the copied script over it. Keep
+the existing action and shortcut to retain your keyboard shortcut.
 If the action's Input control doesn't show Shortcut Input, select it.
 Remove any extra Finder selection or input conversion actions. Saved
 settings live outside the script and carry over. Run without input and

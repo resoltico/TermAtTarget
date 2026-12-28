@@ -83,7 +83,7 @@ function renderQuestions() {
     }
 
     dialogs.chooseFolder("Terminal");
-    dialogs.ask(groupQuestion("/work", "Terminal"));
+    dialogs.ask(groupQuestion("/work", "Terminal", "/"));
     renderLocationQuestions(dialogs);
 }
 

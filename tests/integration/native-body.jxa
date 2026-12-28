@@ -176,6 +176,11 @@ function run(argv) {
     check([base + "/relative-link"], "inside", "follow", base + "/folder", "relative-symlink-followed");
     check([base + "/relative-link/child.txt"], "ask", "ask", base + "/folder", "file-parent-symlink-hands-off-the-physical-folder");
     check([base + "/ordered-link"], "inside", "follow", base + "/elsewhere/goal", "symlink-goal-native-traversal-order");
+    check([base + "/search-only-dot"], "parent", "follow", base, "symlink-dot-allows-search-only-folder");
+    check([base + "/search-only-up"], "inside", "follow", base + "/folder", "symlink-dotdot-allows-search-only-folder");
+    const longParent = host.files.readLink(base + "/long-parent");
+    check([base + "/long-parent/dot"], "parent", "follow", longParent, "symlink-dot-allows-long-relative-target");
+    check([base + "/long-parent/up"], "inside", "follow", longParent, "symlink-dotdot-allows-long-relative-target");
     check([base + "/odd ' \n$`;&😀/item.txt"], "ask", "ask", base + "/odd ' \n$`;&😀", "hostile-unicode-newline-path-stays-exact");
     check(["file://" + base + "/lexical%252F/child.txt"], "inside", "follow", base + "/physical%20",
         "file-url-decoded-once-before-physical-handoff");
@@ -221,6 +226,10 @@ function run(argv) {
     refused([base + "/chain-39-0/child.txt"], configured, "tooManyLinks", "39-link-component-is-refused", base + "/chain-39-0/child.txt");
     refused([base + "/cycle-a"], configured, "tooManyLinks", "symlink-cycle-names-the-selection", base + "/cycle-a");
     refused([base + "/locked/child.txt"], configured, "locationUnreadable", "unsearchable-parent-is-refused", base + "/locked/child.txt");
+    refused([base + "/locked-dot"], planned("parent", "follow"), "locationUnreadable",
+        "symlink-dot-refuses-unsearchable-folder", base + "/locked/.");
+    refused([base + "/locked-up"], configured, "locationUnreadable",
+        "symlink-dotdot-refuses-unsearchable-folder", base + "/locked/..");
 
     const overlong = base + "/" + "x".repeat(256);
     refused([overlong], configured, "pathTooLong", "overlong-component-is-refused", overlong);

@@ -9,26 +9,27 @@ to follow a Finder alias or symbolic link the action receives.
 
 ## Install
 
-Download [Term-At-Target.jxa](https://github.com/resoltico/TermAtTarget/releases/latest/download/Term-At-Target.jxa)
-from GitHub and paste it into a local Shortcuts Quick Action. Installation
-works without an Apple Account or iCloud. The installation guide covers
-verification, first-time setup, in-place updates and removal.
-[Installation guide](INSTALL.txt) · [Manifest and release evidence](https://github.com/resoltico/TermAtTarget/releases/latest)
+Open the [latest GitHub release](https://github.com/resoltico/TermAtTarget/releases/latest).
+Under Assets, download `Term-At-Target.jxa` and use `INSTALL.txt` from that
+same page for verification, first-time setup, updates and removal.
+Select the version tag on the release page for the matching README.
+
+## Build and install from source
+
+The rest of this README describes this source checkout. Follow
+[Building from source](CONTRIBUTING.md#build-from-a-checkout), then use the
+[checkout installation guide](INSTALL.txt) with the script you built.
+Installation works without an Apple Account or iCloud.
 
 macOS 12.3 is the script's language and API target. GitHub Actions runs
-headless checks on macOS 15 Apple silicon. The release includes the
-logged-in Finder acceptance record with the tested macOS build,
-architecture and terminal versions. [Verification scope](QA.md#verification-limits)
+headless checks on macOS 15 Apple silicon. [Verification scope](QA.md#verification-limits)
 
-You can also build the script from a development checkout.
-[Building from source](CONTRIBUTING.md) · [Verification scope](QA.md#verification-limits)
+## What opens where
 
 For a direct Terminal window or tab at a folder, Finder already offers
 those commands in its path bar. Term At Target adds a choice of terminal
 app and rules for selecting the destination from the supplied item.
 [Apple's Finder path bar commands](https://support.apple.com/guide/terminal/trmlb20c7888/mac)
-
-## What opens where
 
 | Input | Behaviour |
 | --- | --- |
@@ -85,7 +86,7 @@ Each terminal controls its windows, tabs, profile and shell working directory.
 Run the shortcut with no input and choose **Settings…**. Its heading shows
 the running build. You can also reach Settings from a failed setup. Choose
 a setting, select its value, and choose **Use** to save it or **Back** to
-return without saving. Choose **Done** to close Settings. [Input setup](INSTALL.txt)
+return without saving. Choose **Done** to close Settings. [Checkout input setup](INSTALL.txt)
 
 | Setting | Values | Default |
 | --- | --- | --- |
@@ -117,7 +118,7 @@ target follow filesystem semantics.
 Shortcuts can supply a link's target, copy an item to a temporary path, or
 discard an unavailable input. The action applies its rules to the item it
 receives. Pass **Shortcut Input** directly into the JavaScript action to
-avoid further conversion. [Installation and removal](INSTALL.txt)
+avoid further conversion. [Checkout installation and removal](INSTALL.txt)
 
 ## License
 

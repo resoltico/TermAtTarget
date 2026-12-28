@@ -141,7 +141,9 @@ test("a permission fault or an unexpected error during link following keeps its 
 });
 
 test("classified filesystem denials and path length failures become refusals without launching", () => {
-    for (const [failure, code, refusal] of [["permissionDenied", 257, "locationUnreadable"], ["pathInvalidName", 258, "pathTooLong"]]) {
+    for (const [failure, code, refusal] of [
+        ["permissionDenied", 257, "locationUnreadable"], ["pathInvalidName", 258, "pathTooLong"], ["pathLengthExceeded", 258, "pathTooLong"]
+    ]) {
         const io = missingSelectionIO(fault(failure, { ...native(NO_TARGET), code }));
 
         assertRefused(execute([NO_TARGET], hostFor(io)), refusal, { path: NO_TARGET });
@@ -248,12 +250,12 @@ test("same-folder file selection confirms one physical handoff", () => {
         "/work/one": { kind: "file" },
         "/link/two": { kind: "file" },
         "/link": { kind: "symlink", target: "/work" }
-    });
+    }, { home: () => "/work" });
 
     const outcome = execute(["/work/one", "/link/two"], hostFor(io));
     const questions = asked(io, "group");
     assert.deepEqual(outcome, { kind: "handedOff", terminal: "terminal", path: "/work" });
-    assert.deepEqual(questions.map(({ answers }) => answers), [["open"]]);
+    assert.deepEqual(questions.map(({ answers, params }) => [answers, params.path]), [[["open"], "~"]]);
     assert.equal(calls(io).filter((name) => name === "launch").length, 1);
 });
 

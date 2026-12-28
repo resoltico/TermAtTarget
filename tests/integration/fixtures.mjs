@@ -13,8 +13,36 @@ const INFO_PLIST = '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><
     "<key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n";
 const PRIVATE_FOLDER = 0o700;
 const UNSEARCHABLE_FOLDER = 0o600;
+const SEARCH_ONLY_FOLDER = 0o100;
+// Darwin's 1024-byte pathname buffer includes the terminating NUL.
+const MAX_PATH_BYTES = 1023;
+const PATH_COMPONENT_SPAN = 200;
+const SEARCH_ONLY = "search-only";
 
-async function prepareLinkLimits(temp) {
+function longDotParent(temp) {
+    // The full path to the child fits, but adding either dot component does
+    // not. The relative link itself is short enough to follow on Darwin.
+    let remaining = MAX_PATH_BYTES - 1 - Buffer.byteLength(temp) - `/${SEARCH_ONLY}`.length;
+    const components = [];
+    while (remaining > PATH_COMPONENT_SPAN + 1) {
+        components.push("d".repeat(PATH_COMPONENT_SPAN - 1));
+        remaining -= PATH_COMPONENT_SPAN;
+    }
+    components.push("d".repeat(remaining - 1));
+
+    return path.join(temp, ...components);
+}
+
+async function prepareLongDotLinks(temp) {
+    const parent = longDotParent(temp);
+    await mkdir(parent, { recursive: true });
+    await mkdir(path.join(parent, SEARCH_ONLY), { mode: SEARCH_ONLY_FOLDER });
+    await symlink(parent, path.join(temp, "long-parent"));
+    await symlink(`${SEARCH_ONLY}/.`, path.join(parent, "dot"));
+    await symlink(`${SEARCH_ONLY}/..`, path.join(parent, "up"));
+}
+
+async function prepareTraversalLimits(temp) {
     for (const length of [32, 33, 39]) {
         for (let hop = 0; hop < length; hop += 1) {
             const target = hop + 1 === length ? "folder" : `chain-${length}-${hop + 1}`;
@@ -28,10 +56,11 @@ async function prepareLinkLimits(temp) {
     await symlink("folder", path.join(temp, "last-relative"));
     await symlink("cycle-b", path.join(temp, "cycle-a"));
     await symlink("cycle-a", path.join(temp, "cycle-b"));
+    await prepareLongDotLinks(temp);
 }
 
 export async function prepareFixtures(temp) {
-    for (const name of ["folder", "elsewhere/deep", "elsewhere/goal", "physical%20", "Demo.app/Contents", HOSTILE, "locked"]) {
+    for (const name of ["folder", "elsewhere/deep", "elsewhere/goal", "physical%20", "Demo.app/Contents", HOSTILE, "locked", SEARCH_ONLY]) {
         await mkdir(path.join(temp, name), { recursive: true });
     }
 
@@ -42,14 +71,18 @@ export async function prepareFixtures(temp) {
     await writeFile(path.join(temp, "Demo.app/Contents/Info.plist"), INFO_PLIST);
 
     for (const [target, name] of [["folder", "relative-link"], ["missing", "broken-link"], ["cycle", "cycle"],
-        ["physical%20", "lexical%2F"], ["elsewhere/deep", "shortcut"], ["shortcut/../goal", "ordered-link"]]) {
+        ["physical%20", "lexical%2F"], ["elsewhere/deep", "shortcut"], ["shortcut/../goal", "ordered-link"],
+        ["locked/.", "locked-dot"], ["locked/../folder", "locked-up"],
+        [`${SEARCH_ONLY}/.`, "search-only-dot"], [`${SEARCH_ONLY}/../folder`, "search-only-up"]]) {
         await symlink(target, path.join(temp, name));
     }
 
-    await prepareLinkLimits(temp);
+    await prepareTraversalLimits(temp);
 
-    // A folder that exists and cannot be entered: no search permission.
-    await chmod(path.join(temp, "locked"), UNSEARCHABLE_FOLDER);
+    // Apply the restrictive permissions after preparing the fixture contents.
+    for (const [folder, mode] of [["locked", UNSEARCHABLE_FOLDER], [SEARCH_ONLY, SEARCH_ONLY_FOLDER]]) {
+        await chmod(path.join(temp, folder), mode);
+    }
 }
 
 export async function prepareChangedAliases(temp, makeAlias) {
@@ -73,9 +106,11 @@ export async function prepareUnreadableAlias(temp, makeAlias) {
     await chmod(unreadable, 0);
 }
 
-// So the tree can be removed: an unsearchable folder cannot be emptied.
+// So the tree can be removed even when the suite could not finish setting up.
 export async function releaseFixtures(temp) {
-    await chmod(path.join(temp, "locked"), PRIVATE_FOLDER).catch(() => undefined);
+    for (const folder of [path.join(temp, "locked"), path.join(temp, SEARCH_ONLY), path.join(longDotParent(temp), SEARCH_ONLY)]) {
+        await chmod(folder, PRIVATE_FOLDER).catch(() => undefined);
+    }
 }
 
 function hdiutil(...args) {

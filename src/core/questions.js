@@ -1,6 +1,6 @@
 "use strict";
 
-const { presentLocation, presentPath } = require("./present.js");
+const { presentHomeRelativePath, presentLocation } = require("./present.js");
 const { refusalBody } = require("./failure-report.js");
 const { fault } = require("./outcomes.js");
 const { render } = require("./messages.js");
@@ -26,27 +26,31 @@ function subjectOf(files, path) {
 }
 
 function folderQuestion(path, via, terminal, files) {
+    const home = files.home();
+
     return {
-        id: "folder",
-        params: { terminal, via, subject: subjectOf(files, path), ...presentLocation(path, files.home()) },
+        id: "folder", home,
+        params: { terminal, via, subject: subjectOf(files, path), ...presentLocation(path, home) },
         answers: [FOLDER.PARENT, FOLDER.INSIDE],
         usual: FOLDER.INSIDE
     };
 }
 
 function linkQuestion(path, via, terminal, files) {
+    const home = files.home();
+
     return {
-        id: "link",
-        params: { terminal, via, ...presentLocation(path, files.home()) },
+        id: "link", home,
+        params: { terminal, via, ...presentLocation(path, home) },
         answers: [LINK.STAY, LINK.FOLLOW],
         usual: LINK.FOLLOW
     };
 }
 
-function groupQuestion(path, terminal) {
+function groupQuestion(path, terminal, home) {
     return {
         id: "group",
-        params: { terminal, path: presentPath(path) },
+        params: { terminal, path: presentHomeRelativePath(path, home) },
         answers: ["open"],
         usual: "open"
     };
@@ -84,11 +88,11 @@ function askAnswer(question, ask) {
 }
 
 function questionText(question, locale) {
-    const { omission, previews = [] } = question;
+    const { home, omission, previews = [] } = question;
     const paragraphs = [TEXT[question.id](locale, question.params, omission)];
     for (const { answer, path } of previews) {
         paragraphs.push(render(locale, "question.destination", {
-            action: answerLabel(locale, answer, question.params.via), path: presentPath(path)
+            action: answerLabel(locale, answer, question.params.via), path: presentHomeRelativePath(path, home)
         }));
     }
 

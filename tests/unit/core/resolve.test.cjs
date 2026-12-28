@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { fault } = require("../../../src/core/outcomes.js");
 const { terminalApp } = require("../../../src/core/vocabulary.js");
 const { physicalPath, resolveTarget, validateDirectory, confirmDirectory, MAX_LINKS } = require("../../../src/core/resolve.js");
 const { fixture } = require("../../helpers.cjs");
@@ -26,14 +27,50 @@ test("a link partway through is followed before '..' is applied", () => {
     });
 
     assert.equal(physicalPath("/a/shortcut/../goal", io), "/elsewhere/goal");
+    assert.deepEqual(io.events.slice(-2), [["inspect", "/elsewhere/deep/.."], ["inspect", "/elsewhere/goal"]]);
 });
 
-test("empty and '.' components are skipped, and '..' stops at root", () => {
+test("the walker searches literal dots, skips empty components and cannot climb above root", () => {
     const io = fixture({ "/a": directory });
 
     assert.equal(physicalPath("/../.././a//", io), "/a");
     assert.equal(physicalPath("/", io), "/");
     assert.equal(physicalPath("/a/.", io), "/a");
+    assert.deepEqual(io.events, [
+        ["inspect", "/.."], ["inspect", "/.."], ["inspect", "/."], ["inspect", "/a"],
+        ["inspect", "/a"], ["inspect", "/a/."]
+    ]);
+});
+
+test("only an overlong dot lookup may use search access on the directory itself", () => {
+    for (const [kind, searchable, triesAccess] of [
+        ["pathLengthExceeded", true, true], ["pathLengthExceeded", false, true],
+        ["pathInvalidName", true, false], ["permissionDenied", true, false]
+    ]) {
+        const attempted = [];
+        const path = "/work/deep/..";
+        const refusal = fault(kind, { operation: "inspect", path, domain: "test", code: null, description: null });
+        const io = fixture({}, {
+            inspect(item) {
+                if (item === path) {
+                    throw refusal;
+                }
+                assert.ok(item === "/work" || item === "/work/deep", item);
+                return directory;
+            },
+            canEnter(item) {
+                attempted.push(item);
+                return searchable;
+            }
+        });
+
+        if (kind === "pathLengthExceeded" && searchable) {
+            assert.equal(physicalPath(path, io), "/work");
+        } else {
+            assert.throws(() => physicalPath(path, io), (error) => error === refusal);
+        }
+        assert.deepEqual(attempted, triesAccess ? ["/work/deep"] : []);
+    }
 });
 
 test("a relative link partway through is read from its own folder", () => {

@@ -67,7 +67,7 @@ test("a zero-argument method is performed by reading it", () => {
     assert.deepEqual(performed, ["waitUntilExit"]);
 });
 
-test("only Cocoa 256 with underlying POSIX ELOOP reaches the link-limit path", () => {
+test("the outer Cocoa and underlying POSIX errors both identify native path limits", () => {
     const { bridge } = fakeFoundation();
     bridge.ns.NSUnderlyingErrorKey = "underlying";
     for (const [outer, underlying, kind] of [
@@ -75,7 +75,11 @@ test("only Cocoa 256 with underlying POSIX ELOOP reaches the link-limit path", (
         ["256", nativeError("Loop", "62"), "native"],
         ["256", { ...nativeError("Other", "63"), domain: box("NSPOSIXErrorDomain") }, "native"],
         ["256", { ...nativeError("Loop", "62"), domain: box("NSPOSIXErrorDomain") }, "symlinkLoop"],
-        ["257", { ...nativeError("Loop", "62"), domain: box("NSPOSIXErrorDomain") }, "permissionDenied"]
+        ["257", { ...nativeError("Loop", "62"), domain: box("NSPOSIXErrorDomain") }, "permissionDenied"],
+        ["258", nil, "pathInvalidName"],
+        ["258", nativeError("Other", "63"), "pathInvalidName"],
+        ["258", { ...nativeError("Other", "62"), domain: box("NSPOSIXErrorDomain") }, "pathInvalidName"],
+        ["258", { ...nativeError("Long", "63"), domain: box("NSPOSIXErrorDomain") }, "pathLengthExceeded"]
     ]) {
         const error = {
             ...nativeError("File error", outer),

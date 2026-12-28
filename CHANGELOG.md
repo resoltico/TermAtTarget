@@ -9,13 +9,14 @@
 
 ### Changes
 
-- Select several ordinary files in one containing folder to confirm a single handoff there.
+- Select several ordinary files in one containing folder to confirm a single handoff there. Confirmations and destination previews shorten home paths with `~`.
 - Open Settings directly after a setup refusal. Settings shows the running build, and failure alerts offer a preview of redacted diagnostics you can copy.
-- Update the script inside the existing Finder Quick Action. The install guide separates first-time setup, in-place updates and removal.
+- Use the script and guide from the same GitHub release. The guide explains how to copy the script as text, install it, update in place and remove it.
 
 ### Fixed
 
 - Refuse a destination that changes while its confirmation is open. The handoff passes the same physical path that was validated.
+- Report denied directory search when following `.` or `..` in a symbolic link target.
 - Explain separate Shortcuts and terminal Files & Folders access. A successful handoff means macOS accepted the request.
 
 ### Contributors
