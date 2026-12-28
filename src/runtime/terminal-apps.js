@@ -62,6 +62,7 @@ function configurationFor({ NSWorkspaceOpenConfiguration }) {
     const { configuration } = NSWorkspaceOpenConfiguration;
     configuration.allowsRunningApplicationSubstitution = false;
     configuration.addsToRecentItems = false;
+    configuration.promptsUserIfNeeded = false;
     return configuration;
 }
 

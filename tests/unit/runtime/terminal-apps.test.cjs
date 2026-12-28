@@ -134,7 +134,7 @@ test("the signed URL itself receives the literal directory without substitution 
     assert.equal(application, signedURL);
     assert.equal(flags, 0);
     assert.deepEqual(urls, [{ path: REQUEST.path, directory: true }]);
-    assert.deepEqual(configuration, { allowsRunningApplicationSubstitution: false, addsToRecentItems: false });
+    assert.deepEqual(configuration, { allowsRunningApplicationSubstitution: false, addsToRecentItems: false, promptsUserIfNeeded: false });
     assert.deepEqual(eventsOf(events, "verify-static"), [["verify-static", "static", 1, "requirement"]]);
     assert.deepEqual(eventsOf(events, "release"), [["release", "static"], ["release", "requirement"]]);
 });

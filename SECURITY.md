@@ -37,11 +37,12 @@ core checks the handoff path against known terminal constraints.
 [Terminal folder constraints](README.md#settings)
 
 Each action run makes at most one request. It waits up to 10 seconds for
-the AppKit completion using a monotonic clock. An unconfirmed request may
-still reach the app. A successful completion reports handoff. The terminal
-app still opens the directory by path after validation, so another process
-can rename, remove or replace it in that interval. Terminal profiles and
-startup commands can affect the working directory.
+the AppKit completion using a monotonic clock. The action disables AppKit
+handoff prompts so it can report the result itself. An unconfirmed request
+may still reach the app. A successful completion reports handoff. The
+terminal app still opens the directory by path after validation, so another
+process can rename, remove or replace it in that interval. Terminal profiles
+and startup commands can affect the working directory.
 
 The action can check filesystem access as the Shortcuts host. The terminal
 has its own Files & Folders grants. For denial, check the item's permissions

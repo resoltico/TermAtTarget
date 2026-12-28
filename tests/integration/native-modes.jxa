@@ -8,7 +8,7 @@ function launchEvidence(bridge, host, base) {
     // The verified delivery API must reach its error callback on the native
     // bridge. Asking for an absent app cannot launch a terminal.
     const absent = $.NSURL.fileURLWithPathIsDirectory(base + "/missing.app", true);
-    const reply = __TermAtTarget.openDirectory(bridge, absent, base + "/folder");
+    const reply = __TermAtTarget.openDirectory(bridge, absent, base);
     const failure = reply.kind === "reply" && reply.error && !reply.error.isNil() ? {
         domain: ObjC.unwrap(reply.error.domain), code: Number(reply.error.code)
     } : null;

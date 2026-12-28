@@ -183,7 +183,7 @@ test("the production run sends the configured folder to the verified saved app",
         assert.deepEqual([...world.context.run(["/work"])], []);
         assert.deepEqual(bundleIds, ["com.mitchellh.ghostty", "com.mitchellh.ghostty"]);
         assert.deepEqual(deliveries, [{ paths: [{ location, directory: true }], exactApp: true,
-            options: { allowsRunningApplicationSubstitution: false, addsToRecentItems: false } }]);
+            options: { allowsRunningApplicationSubstitution: false, addsToRecentItems: false, promptsUserIfNeeded: false } }]);
     }
 });
 
