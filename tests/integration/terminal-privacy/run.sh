@@ -14,7 +14,7 @@ suite=$(cd "$(dirname "$0")" && pwd)
 fixture=$(mktemp -d "$RUNNER_TEMP/terminal-privacy.XXXXXX")
 mkdir "$fixture/mount"
 mounted=false
-python3 "$suite/fixture.py" "$fixture" > "$fixture/server.log" 2>&1 &
+node "$suite/fixture.mjs" "$fixture" > "$fixture/server.log" 2>&1 &
 server=$!
 cleanup() {
   if "$mounted"; then
@@ -24,12 +24,17 @@ cleanup() {
   wait "$server" 2>/dev/null || true
 }
 trap cleanup EXIT
-for _attempt in {1..30}; do
-  if test -s "$fixture/port.txt"; then
+for _attempt in {1..75}; do
+  if test -s "$fixture/port.txt" || ! kill -0 "$server" 2>/dev/null; then
     break
   fi
   sleep 0.2
 done
+if ! test -s "$fixture/port.txt"; then
+  printf '%s\n' 'The read-only privacy fixture did not start.' >&2
+  cat "$fixture/server.log" >&2
+  exit 1
+fi
 read -r port < "$fixture/port.txt"
 /sbin/mount_webdav -S -o rdonly -v TAT-Terminal-Privacy "http://127.0.0.1:$port/" "$fixture/mount"
 mounted=true
