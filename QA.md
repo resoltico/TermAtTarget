@@ -132,19 +132,20 @@ directory named in the diagnostic.
 
 Use the GitHub-built candidate in a logged-in macOS session with the required
 terminal apps available. Keep your existing Shortcuts sync settings and use
-disposable test shortcuts and input fixtures. Run the exact script from the
-installed Finder Quick Action. The optional CLI harness and the headless
-suite exercise different entry points.
+disposable test shortcuts and input fixtures. Use a separate test account if
+you need to isolate preferences, app profiles or privacy grants. Run the exact
+script from the installed Finder Quick Action. The optional CLI harness and
+the headless suite exercise different entry points. Reserve the complete Finder
+acceptance record for the exact release commit and JXA bytes you tested.
 [Candidate and publication commands](CONTRIBUTING.md#qualify-and-publish-a-release)
 
-- **Installation, update and uninstall.** Follow the README's public install
-  link and check that the release page offers both the JXA and its matching
-  guide. Follow the candidate's own guide in a disposable shortcut. Verify the
-  checksum before copying the JXA as text, then confirm the build ID in the
-  action. Replace the previous script in the same shortcut and check its build
-  ID, Finder integration, keyboard shortcut and saved settings. On removal,
-  confirm the Finder entry and keyboard shortcut are gone and saved
-  preferences have been cleared. Check the no-saved-settings case separately.
+- **Installation, update and uninstall.** Use the installation guide from the
+  same candidate artifact as the JXA. Verify the checksum before copying the
+  JXA as text, then confirm the build ID in a disposable shortcut. Replace an
+  installed script with the candidate in the same shortcut and check the new
+  build ID, Finder integration, keyboard shortcut and saved settings. On
+  removal, confirm that the Finder entry and keyboard shortcut are gone and
+  the test preferences are cleared. Check the no-saved-settings case separately.
 - **Finder inputs.** Check one file, folder, package, alias to a file, alias to
   a folder, a symbolic link as Finder delivers it, a shared-folder selection,
   a refused multiple selection and a no-input run. Check the options, Cancels,
@@ -156,29 +157,35 @@ suite exercise different entry points.
   already-running app. Include literal dollar, backtick, tilde and percent
   spellings where the app allows them. Verify any documented refusal. Check
   modes `100`, `300` and `500` against the known app constraints.
-- **Protected folders.** Where you can change privacy grants for testing,
-  grant both Shortcuts and the terminal access to a protected fixture, then
-  measure each app with its grant disabled independently. Exercise an
-  invocation that reaches the denied operation. Record the available error
-  domain and code and whether the terminal starts in the requested folder.
-  Check that the remedy describes the denied access and that completion
-  reports a handoff.
+- **Protected folders.** Use disposable files in a folder governed by Files &
+  Folders privacy controls. For each supported terminal, confirm access with
+  both apps allowed, then test with Shortcuts denied and with the terminal
+  denied, one at a time. Exercise a request that reaches the denied operation.
+  Check which app reports the failure and which directory the shell opens.
+  Record any error domain and code locally. The action's success refers to the
+  handoff, so watch for a subsequent refusal by the receiving app. Restore
+  the privacy grants after testing. [Files & Folders settings](https://support.apple.com/guide/mac-help/mchld5a35146/mac)
 - **Settings and diagnostics.** Check direct recovery on an unusable setup.
   Check that Use saves, Back discards the draft, and Done closes Settings.
   Check the build identifier, then preview and explicitly copy diagnostics.
   Use synthetic file and app paths and a synthetic invalid setting to verify
   those values are omitted from the copied text.
-- **Accessibility.** Check Return, Esc, the Quick Action's shortcut and Full
-  Keyboard Access. Check VoiceOver order for a path with right-to-left text
-  and ASCII digits. Check that long path alerts and choices remain readable
-  in light and dark appearance and with larger text.
+- **Accessibility.** Check Return, Esc and the Quick Action's shortcut. Use
+  Full Keyboard Access to navigate the dialog. With VoiceOver enabled, check
+  the announced order for a path with right-to-left text and ASCII digits.
+  Check that long path alerts and choices remain readable in light and dark
+  appearance and with larger text. Restore the accessibility and appearance
+  settings after testing. [VoiceOver caption panel](https://support.apple.com/guide/voiceover/unac078/mac)
 
 Use the template from `node tools/verify-finder.mjs --template` to record
 what passed. Include the candidate commit and JXA digest from the hosted
 report. Use `sw_vers`, `uname -m`, the Shortcuts version and each tested
 terminal version for the environment. Keep personal paths and raw settings
 out of the report. The resulting `finder-acceptance.json` is a maintainer
-attestation, and `native-macos.json` is the hosted automated report.
+attestation, and `native-macos.json` is the hosted automated report. Every
+Finder check and every check for each supported terminal must pass before
+publication. The public release link and paired assets can be checked after
+publication.
 
 ## Verification limits
 

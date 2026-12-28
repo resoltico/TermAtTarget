@@ -127,40 +127,44 @@ create the Quick Action locally in Shortcuts.
 
 ## Qualify and publish a release
 
-1. Update `package.json`. With the pinned npm version, run
-   `npm install --package-lock-only --ignore-scripts`. Update the version
-   and source link in `INSTALL.txt`. Finalize the dated `CHANGELOG.md`
-   section in the commit intended for publication. Work in progress can
-   keep its changes in Unreleased.
-2. Use a successful [Quality workflow](.github/workflows/quality.yml) run on
-   the exact release commit on `main`. The push to `main` starts Quality.
-   If its artifacts have expired, dispatch Quality again on `main` while
-   it still points to the release commit. For a cancelled job, use the
-   [targeted recovery instructions](QA.md#hosted-runner-recovery).
-3. From that run, download the source candidate and the native macOS
-   evidence from their successful producers. The artifact names start
-   with `source-candidate-attempt-` and `native-macos-evidence-attempt-`.
-   Check the JXA in the source candidate against its manifest. Use its
-   commit and the digest from the hosted report for the
-   [logged-in Finder acceptance](QA.md#interactive-acceptance). Save the
-   completed JSON as `finder-acceptance.json`.
-4. Push the release tag on that exact commit, then dispatch the release
-   workflow from the tag with the completed Quality run's numeric ID.
-   For example:
+1. Prepare one release commit on `main` with the final code, dependencies,
+   documentation and dated `CHANGELOG.md` section. Keep the version in
+   `package.json`, `package-lock.json` and `INSTALL.txt` aligned, including the
+   guide's source tag link. When the package version changes, refresh the
+   lockfile with the pinned npm and `npm install --package-lock-only --ignore-scripts`.
+2. Use the successful [Quality workflow](.github/workflows/quality.yml) run
+   started by the push of that exact commit to `main`. Download the source
+   candidate and native macOS evidence from the successful producer attempts
+   in that run. Their names start with `source-candidate-attempt-` and
+   `native-macos-evidence-attempt-`. For missing or expired artifacts and
+   cancelled jobs, follow the [runner recovery instructions](QA.md#hosted-runner-recovery).
+3. Check `Term-At-Target.jxa` against its candidate manifest. Take the commit
+   and JXA digest from the hosted report. Install those exact script bytes for
+   [logged-in Finder acceptance](QA.md#interactive-acceptance) and save the
+   completed record as `finder-acceptance.json`. A change to the release commit
+   needs a new successful Quality run and acceptance record.
+4. Once both reports cover the exact candidate, push the release tag on that
+   commit. Dispatch the Release workflow from the tag with the Quality run's
+   numeric ID and Finder report. For example:
 
    ```sh
    gh workflow run release.yml --ref v4.0.0 -f release_tag=v4.0.0 \
      -f candidate_run_id=123456789 -F finder_acceptance=@finder-acceptance.json
    ```
+5. After Release succeeds, open the public GitHub release. Check that the
+   tag and published notes match the release commit, and that the assets
+   include the JXA, installation guide, manifests and both reports. Confirm
+   that the README's latest-release link opens the expected release.
 
 Publication checks the matching tag, the dated changelog section for that
 version and a successful Quality run on the exact commit on `main`. It
 selects the immutable artifacts from the actual successful producers, even
 if the Mac job ran in a later attempt. A separate cache-free Ubuntu ARM64
-rebuild must match the JXA and manifest. The publishing job checks both
-reports for the same commit and JXA digest. It attests each release
-asset and checks that the tag still points to the built commit. The publishing
-job uses only Node's built-ins and modules in the checkout.
+rebuild must match the JXA and manifest. The source archive must match the
+tagged checkout. The publishing job checks both reports for the same commit
+and JXA digest. It attests each release asset and checks that the tag still
+points to the built commit. The publishing job uses only Node's built-ins and
+modules in the checkout.
 
 `npm run package` archives the last commit with `git archive` and writes a
 SHA-256 checksum. Git uses the commit time for archive entries. Commit any
