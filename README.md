@@ -1,11 +1,9 @@
 # Term At Target
 
-Term At Target is a macOS Finder Quick Action that opens Terminal, Ghostty,
-iTerm2 or kitty at a location you choose. Select a file to open its containing
-folder, select a folder to open inside it or at its parent, or choose whether
-to follow a Finder alias or symbolic link the action receives.
-
-[Source and releases](https://github.com/resoltico/TermAtTarget)
+Term At Target opens Terminal, Ghostty, iTerm2 or kitty from Finder. Select a
+file to open the folder it lives in, or select a folder to open inside it or
+one level up. You can also choose whether to follow a Finder alias or a
+symbolic link that Shortcuts passes to the action.
 
 ## Install
 
@@ -14,43 +12,45 @@ Under Assets, download `Term-At-Target.jxa` and use `INSTALL.txt` from that
 same page for verification, first-time setup, updates and removal.
 Select the version tag on the release page for the matching README.
 
+Install the Quick Action in Shortcuts without an Apple Account or iCloud.
+The script targets macOS 12.3 and later. Check the release's test reports for
+the macOS builds and terminal app versions actually tested.
+[Verification scope](QA.md#verification-limits)
+
 ## Build and install from source
 
 The rest of this README describes this source checkout. Follow
 [Building from source](CONTRIBUTING.md#build-from-a-checkout), then use the
 [checkout installation guide](INSTALL.txt) with the script you built.
-Installation works without an Apple Account or iCloud.
-
-macOS 12.3 is the script's language and API target. GitHub Actions runs
-headless checks on macOS 15 Apple silicon. [Verification scope](QA.md#verification-limits)
 
 ## What opens where
 
-For a direct Terminal window or tab at a folder, Finder already offers
-those commands in its path bar. Term At Target adds a choice of terminal
-app and rules for selecting the destination from the supplied item.
+After setup, Control-click a file or folder in Finder and choose
+**Quick Actions > Term At Target**. To choose a folder without a Finder selection
+or change settings, open the shortcut in Shortcuts and click **Run**.
+
+Finder's path bar already offers commands to open a Terminal window or tab
+at a folder. Term At Target also supports other terminal apps and lets you
+choose how to open from the selected item.
 [Apple's Finder path bar commands](https://support.apple.com/guide/terminal/trmlb20c7888/mac)
 
 | Input | Behaviour |
 | --- | --- |
-| No input | **Choose Folder…** opens inside the folder you choose. **Settings…** changes the saved choices. If a setting is unrecognised or the selected terminal app is missing, the start prompt offers Settings and Cancel. |
+| No input | Choose **Choose Folder…** to pick a folder or **Settings…** to change your saved choices. If a setting is unrecognised or the selected terminal app is missing or unverified, the prompt offers **Settings…** and **Cancel**. |
 | One file | Opens the folder containing the file. |
-| One folder or package | Asks whether to open inside or at its parent unless the folder policy supplies the answer. The filesystem root opens directly. |
-| One Finder alias | Asks whether to follow the alias or open its containing folder unless the alias and link policy supplies the answer. Its own folder can open even if the target is unavailable. |
-| One symbolic link | When Shortcuts supplies its target, the target follows the file or folder rule. When the action receives the link's own path, the link and folder policies determine where to open. |
-| Followed target is a folder | Applies the folder policy to the target. |
+| One folder or package | Asks whether to open inside it or one level up unless you've chosen a default in Settings. The Mac's root folder (`/`) opens directly. |
+| One Finder alias | Asks whether to follow it or open the folder where the alias is stored unless you've chosen a default in Settings. You can open the alias's folder even if its original item is missing. |
+| One symbolic link | When Shortcuts passes the link itself, the same choices apply as for an alias. When Shortcuts passes the item it points to, the normal file or folder rule applies. |
+| Followed target is a folder | Treats that folder as the selected folder. |
 | Followed target is a file | Opens the folder containing the target. |
-| Multiple ordinary files in one containing folder | Shows that folder for confirmation and makes one handoff if accepted. |
+| Multiple ordinary files in the same folder | Shows the folder for confirmation. Choose **Open Folder** to open it once. |
 | Other multiple selections | Asks you to select one item or ordinary files in one containing folder. |
-| Path ending in `/` | Requires a folder. A symbolic link with that spelling must lead to a folder even when the configured choice is to open the link's containing folder. |
 | Cancel | Opens nothing. |
 
 The interface uses English. Questions show the item's name, its containing
 folder and the chosen terminal app. The home folder and locations inside
 it appear with a leading `~`. Return takes the default button and Esc
-cancels. If only one location is available, the question explains why. A
-link question checks the target when you choose to follow it. The action
-hands off the resolved physical location after applying the selection rule.
+cancels. If only one location is available, the question explains why.
 
 ```
 Where should Ghostty open?
@@ -61,32 +61,21 @@ In: ~/Downloads
             Cancel   Open in Parent   Open Inside
 ```
 
-Path alerts show full paths and explain missing selections, missing link or
-alias targets, overlong paths, inaccessible locations and destinations that
-disappear. A path-length alert shows the path macOS was asked to resolve.
-A link can cause this alert even when the displayed path looks short.
-If macOS denies access, check the item's permissions in Finder's Get Info
-window. For a protected folder such as Desktop or Documents, check the
-separate Files & Folders grants for Shortcuts and the terminal app.
-Finder aliases and symbolic links share a 32-hop limit. It includes mixed
-chains, links in path prefixes and loops. Questions and alerts isolate
-names and path components for right-to-left display. They escape invisible
-controls such as line breaks and direction marks using forms like
-`\u{202E}`. Edge spaces remain visible inside quotes, and supported emoji
-and writing-system joiners stay as written.
-
-The action checks the destination again before handing it to the verified
-terminal app. If macOS hasn't confirmed the handoff within the deadline,
-the alert says the window may still appear. A successful handoff is quiet.
-Each terminal controls its windows, tabs, profile and shell working directory.
+The action checks the actual destination folder before asking the verified
+terminal app to open it. Each terminal controls whether it opens a tab or a
+window. The terminal's startup settings can affect the working directory.
+If an alert says the window may still appear, check before running the
+shortcut again. See the installation guide for help with access errors and
+other alerts.
 [Launch and path guarantees](SECURITY.md)
 
 ## Settings
 
-Run the shortcut with no input and choose **Settings…**. Its heading shows
-the running build. You can also reach Settings from a failed setup. Choose
-a setting, select its value, and choose **Use** to save it or **Back** to
-return without saving. Choose **Done** to close Settings. [Checkout input setup](INSTALL.txt)
+Open the shortcut in Shortcuts, click **Run**, then choose **Settings…**.
+Its heading shows the running build. You can also reach Settings from a
+setup alert. Select a setting and choose **Change…**, then pick a value.
+Choose **Use** to save or **Back** to return without saving. Choose **Done**
+to close Settings. [Checkout input setup](INSTALL.txt)
 
 | Setting | Values | Default |
 | --- | --- | --- |
@@ -114,6 +103,13 @@ rejects other authorities, queries, fragments and percent-encoded slashes.
 It also refuses relative paths, leading `~`, malformed Unicode, NUL and
 direct `.` or `..` components. Relative components inside a symbolic-link
 target follow filesystem semantics.
+
+A path ending in `/` must name a folder. A symbolic link passed with
+that ending must lead to a folder even when the action opens the folder
+containing the link. For other links, the action checks the target when it
+follows the link.
+Finder aliases and symbolic links share a 32-hop limit, including mixed
+chains and links along the path.
 
 Shortcuts can supply a link's target, copy an item to a temporary path, or
 discard an unavailable input. The action applies its rules to the item it

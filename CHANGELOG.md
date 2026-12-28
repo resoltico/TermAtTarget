@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-28
+
 ### Action required
 
 - If Settings shows an unverified terminal app, select a verified app or install the vendor-signed build. The action verifies the receiving app's identity.
@@ -17,7 +19,7 @@
 
 - Refuse a destination that changes while its confirmation is open. The handoff passes the same physical path that was validated.
 - Report denied directory search when following `.` or `..` in a symbolic link target.
-- Explain separate Shortcuts and terminal Files & Folders access. A successful handoff means macOS accepted the request.
+- Check the result of the AppKit request to open the folder. A successful handoff means macOS accepted the request.
 
 ### Contributors
 
