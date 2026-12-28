@@ -97,6 +97,22 @@ Quality run on the same ref. If you change the source, run Quality for the
 new commit. Only successful Quality runs on the exact release commit on
 `main` supply publication evidence.
 
+### Terminal privacy qualification
+
+Dispatch [Terminal Privacy Qualification](.github/workflows/terminal-privacy-qualification.yml)
+on `main` with that commit's successful Quality run ID. It downloads the
+verified candidate by immutable artifact ID. It runs one disposable hosted
+Mac, installs pinned vendor-signed Ghostty, iTerm2 and kitty builds, and reads
+a synthetic file over a read-only loopback network mount. For each app, the
+test observes real macOS consent, verifies the shell's working directory,
+and requires the read to succeed with access granted and fail with access
+denied. It retains a separate report with the JXA digest, macOS build,
+architecture and app versions.
+
+This report covers terminal-side consent in the hosted environment. The
+logged-in Finder acceptance still records the actual Finder invocation,
+Shortcuts-side privacy behavior and Apple Terminal on the tested Mac.
+
 ### Interactive modes
 
 Run interactive modes in a logged-in macOS session. Pass the flags after

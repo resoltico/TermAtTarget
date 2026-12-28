@@ -28,6 +28,7 @@
 - Re-paste the current loader into optional Shortcuts QA fixtures. The loader reads test artifacts from a private per-user staging directory.
 - Qualify the exact GitHub-built candidate in Finder before publishing. Release assets include the logged-in acceptance record and the hosted macOS report.
 - Publish from a successful Quality run on the tagged commit. Publication reuses the candidate and macOS report from that run.
+- Run Terminal Privacy Qualification against a successful Quality candidate to measure third-party terminal consent on a hosted Mac.
 - Install actionlint and ShellCheck before running the portable quality gate. Test and fuzz runs report empty selections, and the mutation gate refuses wall-clock timeouts.
 
 ## [3.1.0] - 2026-12-06

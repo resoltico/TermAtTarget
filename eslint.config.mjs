@@ -126,6 +126,7 @@ export default [
             "tests/integration/shortcuts/alert.mjs",
             "tests/integration/shortcuts/route.mjs",
             "tests/integration/terminal-check.mjs",
+            "tests/integration/terminal-privacy/qualify.mjs",
             "tests/integration/terminal-cwd.mjs"
         ],
         // Stop at the first source or fixture failure. Interactive checks
