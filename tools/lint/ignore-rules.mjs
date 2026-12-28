@@ -11,10 +11,8 @@ const nested = generated.map((target) => `src/${target}`);
 export function ignoredPaths(directory) {
     const result = spawnSync("git", [
         `--git-dir=${path.join(directory, ".git")}`, `--work-tree=${directory}`,
-        "-c", `core.excludesFile=${devNull}`, "check-ignore", "--no-index", "--stdin"
-    ], {
-        cwd: directory, input: `${[...generated, ...nested].join("\n")}\n`, encoding: "utf8"
-    });
+        "-c", `core.excludesFile=${devNull}`, "check-ignore", "--no-index", "--", ...generated, ...nested
+    ], { cwd: directory, encoding: "utf8" });
 
     if (result.status !== 0 && result.status !== 1) {
         throw new Error(`Git could not check the generated output paths: ${result.error ?? result.stderr}`);
