@@ -109,7 +109,9 @@ network mount. It uses the retained native harness to exercise each terminal
 handoff, verifies the shell's working directory and attempts both macOS consent
 states. The harness returns a structured launch outcome and leaves enough time
 for AppKit's completion deadline. A launch that macOS has yet to confirm still
-needs independent shell and consent observations.
+needs independent shell and consent observations. Before changing consent, the
+runner waits for the terminal to exit. If Quit stalls, it stops only the verified
+app processes from that quit attempt on the disposable runner.
 
 Qualification requires the exact read with access granted and a failed read
 with access denied. The report flags consent coverage as unavailable if both

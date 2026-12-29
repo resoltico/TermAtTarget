@@ -10,7 +10,8 @@ import { sentinel } from "./fixture.mjs";
 import { decisions, handoffStatus, needsNativeControl, privacyStatus } from "./results.mjs";
 
 const [candidate, reportPath, fixture] = process.argv.slice(2);
-const { CANDIDATE_COMMIT: sourceCommit } = process.env;
+const { CANDIDATE_COMMIT: sourceCommit, RUNNER_ENVIRONMENT: runner } = process.env;
+assert.equal(runner, "github-hosted", "Privacy measurement requires a disposable GitHub-hosted desktop.");
 assert.match(sourceCommit ?? "", /^[0-9a-f]{40}$/u, "The privacy report requires the qualified candidate commit.");
 const work = await realpath(await mkdtemp(path.join(tmpdir(), "terminal-privacy-")));
 const appCases = [
@@ -114,13 +115,37 @@ function openWithMacOS(app, directory) {
     return "nativeControl";
 }
 
+function signal(pid, name) {
+    try {
+        process.kill(pid, name);
+    } catch (error) {
+        if (error.code !== "ESRCH") {
+            throw error;
+        }
+    }
+}
+
+function waitForAppExit(app, timeout) {
+    return poll(() => (instances(app.id).length === 0 ? true : null), timeout);
+}
+
 async function stopApp(app) {
-    for (const { pid } of instances(app.id)) {
+    const stopping = new Set(instances(app.id).map(({ pid }) => pid));
+    for (const pid of stopping) {
         native(`Quit ${app.name}`, ["running-terminals", work, app.id, String(pid)]);
     }
-    const stopped = await poll(() => (instances(app.id).length === 0 ? true : null), 8000);
+    if (await waitForAppExit(app, 3500)) {
+        return;
+    }
 
-    assert.ok(stopped, `${app.name} did not exit before resetting consent.`);
+    // Only the verified PIDs from this quit attempt may be forced to exit
+    // on the disposable runner. A live terminal can block Quit to confirm.
+    for (const { pid } of instances(app.id)) {
+        assert.ok(stopping.has(pid), `${app.name} launched a new instance while quitting.`);
+        signal(pid, "SIGKILL");
+    }
+
+    assert.ok(await waitForAppExit(app, 8000), `${app.name} did not exit before resetting consent.`);
 }
 
 async function exactShell(app, directory, openFolder) {
