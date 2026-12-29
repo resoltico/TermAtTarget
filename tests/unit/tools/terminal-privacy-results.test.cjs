@@ -31,3 +31,13 @@ test("a missing handoff is unavailable only if the independent macOS control als
     assert.equal(privacyStatus(missing), "failed");
     assert.equal(privacyStatus({ deny: timedOut, allow: launchUnavailable, nativeControlCwd: false }), "nativeHandoffUnavailable");
 });
+
+test("the native handoff reports pending macOS completion without accepting definitive refusals", async () => {
+    const { handoffStatus } = await load();
+
+    assert.equal(handoffStatus({ kind: "handedOff", launches: 1 }), "handedOff");
+    assert.equal(handoffStatus({ kind: "refused", launches: 1, refusal: "launchUnconfirmed" }), "launchUnconfirmed");
+    assert.throws(() => handoffStatus({ kind: "refused", launches: 1, refusal: "launchFailed" }), /launchFailed/u);
+    assert.throws(() => handoffStatus({ kind: "refused", launches: 0, refusal: "selectionMissing" }), /selectionMissing/u);
+    assert.throws(() => handoffStatus({ kind: "handedOff", launches: 2 }), /2 launch attempts/u);
+});

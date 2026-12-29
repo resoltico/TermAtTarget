@@ -1,3 +1,14 @@
+export function handoffStatus({ kind, launches, refusal }) {
+    if (kind === "handedOff" && launches === 1) {
+        return kind;
+    }
+    if (kind === "refused" && refusal === "launchUnconfirmed" && launches === 1) {
+        return refusal;
+    }
+
+    throw new Error(`The candidate did not submit a usable terminal handoff (${refusal ?? kind}, ${launches} launch attempts).`);
+}
+
 const decisions = { deny: "Don't Allow", allow: "Allow" };
 
 function reachedSentinel(observation) {
