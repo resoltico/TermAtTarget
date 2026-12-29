@@ -7,23 +7,37 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { shellAt } from "../terminal-cwd.mjs";
 import { sentinel } from "./fixture.mjs";
-import { decisions, needsNativeControl, privacyStatus } from "./results.mjs";
+import { decisions, handoffStatus, needsNativeControl, privacyStatus } from "./results.mjs";
 
 const [candidate, reportPath, fixture] = process.argv.slice(2);
 const { CANDIDATE_COMMIT: sourceCommit } = process.env;
 assert.match(sourceCommit ?? "", /^[0-9a-f]{40}$/u, "The privacy report requires the qualified candidate commit.");
 const work = await realpath(await mkdtemp(path.join(tmpdir(), "terminal-privacy-")));
-const prefs = "com.resoltico.TermAtTarget";
 const appCases = [
     { id: "ghostty", name: "Ghostty", bundle: "com.mitchellh.ghostty" },
     { id: "iterm2", name: "iTerm", bundle: "com.googlecode.iterm2" },
     { id: "kitty", name: "kitty", bundle: "net.kovidgoyal.kitty" }
 ];
 const consentScript = fileURLToPath(new URL("./consent.applescript", import.meta.url));
-const call = (command, args) => execFileSync(command, args, { encoding: "utf8", timeout: 8000 }).trim();
-const apple = (...args) => call("/usr/bin/osascript", args);
-const native = (...args) => JSON.parse(apple("-l", "JavaScript", path.join(candidate, "native-test.jxa"), ...args));
-const instances = (id) => native("running-terminals", work, id);
+const nativeHarness = path.join(candidate, "native-test.jxa");
+const handoffTimeout = 30000;
+
+function call(command, args, { operation = path.basename(command), timeout = 8000 } = {}) {
+    try {
+        return execFileSync(command, args, { encoding: "utf8", timeout }).trim();
+    } catch (error) {
+        const description = error.code === "ETIMEDOUT" ? `timed out after ${timeout} ms` : `failed: ${error.message}`;
+
+        throw new Error(`${operation} ${description}`, { cause: error });
+    }
+}
+
+function native(operation, args, timeout) {
+    return JSON.parse(call("/usr/bin/osascript", ["-l", "JavaScript", nativeHarness, ...args], { operation, timeout }));
+}
+
+const instances = (id) => native(`List running ${id} apps`, ["running-terminals", work, id]);
+const digest = (file) => call("/usr/bin/shasum", ["-a", "256", file]).split(/\s/u)[0];
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 
 const results = {
@@ -32,7 +46,8 @@ const results = {
     macOS: call("/usr/bin/sw_vers", ["-productVersion"]),
     macOSBuild: call("/usr/bin/sw_vers", ["-buildVersion"]),
     architecture: process.arch,
-    artifactSha256: call("/usr/bin/shasum", ["-a", "256", path.join(candidate, "Term-At-Target.jxa")]).split(/\s/u)[0],
+    artifactSha256: digest(path.join(candidate, "Term-At-Target.jxa")),
+    nativeHarnessSha256: digest(nativeHarness),
     terminals: {}
 };
 const persist = () => writeFile(reportPath, `${JSON.stringify(results, null, 2)}\n`);
@@ -66,7 +81,9 @@ async function observeRead(directory, app, decision) {
     const observed = await poll(async () => {
         const status = await readStatus(directory);
         if (status === null && consent === null) {
-            consent = apple(consentScript, app, decision) || null;
+            consent = call("/usr/bin/osascript", [consentScript, app, decision], {
+                operation: `Observe ${app} network-volume consent`, timeout: 12000
+            }) || null;
         }
 
         return status;
@@ -83,39 +100,45 @@ async function observeRead(directory, app, decision) {
         deniedRead: /Operation not permitted|Permission denied/u.test(error) };
 }
 
-function openCandidate(_app, directory) {
-    apple("-l", "JavaScript", path.join(candidate, "Term-At-Target.jxa"), directory);
+function openCandidate(app, directory) {
+    // The retained terminal mode uses the real launch adapter and returns any
+    // refusal as data. Give AppKit's 10-second completion deadline room to run.
+    const result = native(`Open fixture with the candidate in ${app.name}`,
+        ["terminal", work, directory, app.id], handoffTimeout);
+
+    return handoffStatus(result);
 }
 
 function openWithMacOS(app, directory) {
-    call("/usr/bin/open", ["-b", app.bundle, directory]);
+    call("/usr/bin/open", ["-b", app.bundle, directory], { operation: `Open fixture with macOS in ${app.name}` });
+    return "nativeControl";
 }
 
-async function startApp(app, directory, openFolder) {
+async function stopApp(app) {
     for (const { pid } of instances(app.id)) {
-        native("running-terminals", work, app.id, String(pid));
+        native(`Quit ${app.name}`, ["running-terminals", work, app.id, String(pid)]);
     }
-    await sleep(450);
-    call("/usr/bin/tccutil", ["reset", "SystemPolicyNetworkVolumes", app.bundle]);
-    call("/usr/bin/defaults", ["write", prefs, "terminal", "-string", app.id]);
-    openFolder(app, directory);
+    const stopped = await poll(() => (instances(app.id).length === 0 ? true : null), 8000);
 
-    return poll(() => {
-        const running = instances(app.id);
-
-        return running.length === 0 ? null : running;
-    }, 8000);
+    assert.ok(stopped, `${app.name} did not exit before resetting consent.`);
 }
 
 async function exactShell(app, directory, openFolder) {
-    const running = await startApp(app, directory, openFolder);
+    await stopApp(app);
+    call("/usr/bin/tccutil", ["reset", "SystemPolicyNetworkVolumes", app.bundle]);
+    const handoff = openFolder(app, directory);
+    const running = await poll(() => {
+        const apps = instances(app.id);
+
+        return apps.length === 0 ? null : apps;
+    }, 8000);
+
     if (running === null) {
-        return { exactCwd: false, launched: false };
+        return { handoff, exactCwd: false, launched: false };
     }
 
     const exactCwd = (await shellAt(directory, 5500, new Set(running.map(({ pid }) => pid)))) !== null;
-
-    return { exactCwd, version: running[0].version };
+    return { handoff, exactCwd, version: running[0].version };
 }
 
 async function measure(app, phase) {
@@ -173,7 +196,6 @@ const shellHook = [
 ].join("\n");
 
 assert.equal(await readFile(fixture, "utf8"), sentinel, "The mounted fixture must be readable by the test controller.");
-call("/usr/bin/defaults", ["write", prefs, "folder", "-string", "inside"]);
 await appendFile(path.join(homedir(), ".zshenv"), `\n${shellHook}\n`);
 await appendFile(path.join(homedir(), ".zshrc"), "\nautoload -Uz add-zsh-hook\nadd-zsh-hook precmd tat_privacy_probe\n");
 await appendFile(path.join(homedir(), ".bash_profile"), `\n${shellHook}\nPROMPT_COMMAND="tat_privacy_probe;$PROMPT_COMMAND"\n`);
